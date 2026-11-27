@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Enums;
+
+enum Permission: string
+{
+    case ManageUsers = 'users.manage';
+    case ManageRoles = 'roles.manage';
+    case ManageCohorts = 'cohorts.manage';
+    case ManageMentorships = 'mentorships.manage';
+    case ManageSkills = 'skills.manage';
+    case ManageTrainings = 'trainings.manage';
+    case ViewTrainingCatalog = 'trainings.view';
+    case ViewProjects = 'projects.view';
+    case ViewAllProjects = 'projects.view-all';
+    case ManageEvaluationTemplates = 'evaluation-templates.manage';
+    case ViewPlatformAnalytics = 'analytics.view';
+    case ManageMentees = 'mentees.manage';
+    case AssignWork = 'work.assign';
+    case ReviewSubmissions = 'submissions.review';
+    case AssessCompetencies = 'competencies.assess';
+    case EvaluateMentees = 'mentees.evaluate';
+    case SubmitWork = 'work.submit';
+    case ViewOwnProgress = 'progress.view-own';
+    case ManageSystem = 'system.manage';
+    case ManageResources = 'resources.manage';
+    case ViewResources = 'resources.view';
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}

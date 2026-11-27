@@ -1,0 +1,57 @@
+<?php
+
+use App\Actions\Notifications\SendDeadlineReminders;
+use App\Enums\Role;
+use App\Models\User;
+use App\Services\System\AuditLogger;
+use App\Services\System\HealthMonitor;
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Validator;
+
+Artisan::command('inspire', function () {
+    $this->comment(Inspiring::quote());
+})->purpose('Display an inspiring quote');
+
+Artisan::command('system:heartbeat', function () {
+    HealthMonitor::beat();
+})->purpose('Record a scheduler heartbeat for System health');
+
+Artisan::command('system:health-check', function (HealthMonitor $monitor) {
+    foreach ($monitor->run() as $check => $result) {
+        $this->line(str_pad($check, 14).$result['status']->value.'  '.$result['summary']);
+    }
+})->purpose('Run and store System health checks');
+
+Artisan::command('system:create-super-admin {email} {--name=Super Administrator}', function (string $email) {
+    if (User::where('email', $email)->exists()) {
+        $this->error('An account already exists for this email. Super administrators are separate accounts.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Password (min. 12 characters)');
+    $validator = Validator::make(['email' => $email, 'password' => $password], ['email' => ['required', 'email'], 'password' => ['required', 'string', 'min:12']]);
+
+    if ($validator->fails()) {
+        $this->error($validator->errors()->first());
+
+        return 1;
+    }
+
+    $user = User::create(['name' => $this->option('name'), 'email' => strtolower($email), 'password' => $password, 'locale' => 'en', 'is_active' => true]);
+    $user->syncRoles([Role::SuperAdmin->value]);
+    app(AuditLogger::class)->record('security.super_admin_created_cli', $user, ['email' => $user->email]);
+
+    $this->info('Super administrator created. Two-factor setup is required on first access to System Administration.');
+})->purpose('Create a super administrator account (bootstrap)');
+
+Schedule::command('system:heartbeat')->everyMinute();
+Schedule::command('system:health-check')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('notifications:deadline-reminders', function (SendDeadlineReminders $action) {
+    $this->info($action->handle().' reminder(s) sent.');
+})->purpose('Notify assignees of tasks and training due tomorrow');
+
+Schedule::command('notifications:deadline-reminders')->dailyAt('08:00')->withoutOverlapping();

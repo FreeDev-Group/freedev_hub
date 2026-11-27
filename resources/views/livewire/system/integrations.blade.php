@@ -35,14 +35,34 @@
                     <flux:text size="sm" class="mt-4">{{ $setting->status_message }}</flux:text>
                 @endif
 
+                @if ($provider === 'github')
+                    <dl class="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-sm dark:border-zinc-800">
+                        <div>
+                            <dt class="text-xs text-zinc-500">{{ __('Webhook URL (events: push, issues, pull requests, reviews, installation)') }}</dt>
+                            <dd class="mt-1 break-all font-mono text-xs">{{ $webhookUrl }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-zinc-500">{{ __('User authorization callback URL') }}</dt>
+                            <dd class="mt-1 break-all font-mono text-xs">{{ $callbackUrl }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-zinc-500">{{ __('Linked repositories') }}</dt>
+                            <dd class="mt-1">{{ $repositoryCount }}</dd>
+                        </div>
+                    </dl>
+                @endif
+
                 <div class="mt-5 flex flex-wrap gap-2">
                     <flux:button size="sm" icon="pencil-square" wire:click="edit('{{ $provider }}')">{{ __('Configure') }}</flux:button>
                     <flux:button size="sm" variant="ghost" icon="signal" wire:click="check('{{ $provider }}')" wire:loading.attr="disabled">{{ __('Test connection') }}</flux:button>
+                    @if ($provider === 'github' && $setting?->enabled)
+                        <flux:button size="sm" variant="ghost" icon="arrow-path" wire:click="syncGitHub" wire:loading.attr="disabled">{{ __('Synchronize all') }}</flux:button>
+                    @endif
                 </div>
             </x-ui.panel>
         @endforeach
 
-        <x-ui.panel :heading="__('Connection history')" :description="__('Synchronization runs appear here once the GitHub integration phase is delivered.')" :padded="false">
+        <x-ui.panel :heading="__('Connection history')" :padded="false">
             @if ($history->isEmpty())
                 <x-ui.empty-state icon="signal" :heading="__('No checks yet')" />
             @else
@@ -55,6 +75,37 @@
                         </li>
                     @endforeach
                 </ul>
+            @endif
+        </x-ui.panel>
+
+        <x-ui.panel :heading="__('Synchronization history')" :description="__('Scheduled (hourly), manual, webhook and installation runs. Errors are sanitized.')" :padded="false" class="lg:col-span-2">
+            @if ($syncRuns->isEmpty())
+                <x-ui.empty-state icon="arrow-path" :heading="__('No synchronization yet')" />
+            @else
+                <x-ui.table :caption="__('Synchronization history')">
+                    <x-slot:head>
+                        <x-ui.table.th>{{ __('Repository') }}</x-ui.table.th>
+                        <x-ui.table.th>{{ __('Trigger') }}</x-ui.table.th>
+                        <x-ui.table.th>{{ __('Status') }}</x-ui.table.th>
+                        <x-ui.table.th>{{ __('Result') }}</x-ui.table.th>
+                        <x-ui.table.th align="end">{{ __('Started') }}</x-ui.table.th>
+                    </x-slot:head>
+                    @foreach ($syncRuns as $run)
+                        <tr wire:key="run-{{ $run->id }}">
+                            <x-ui.table.td class="font-medium">{{ $run->repository_name }}</x-ui.table.td>
+                            <x-ui.table.td>{{ $run->trigger }}</x-ui.table.td>
+                            <x-ui.table.td><x-ui.badge :value="$run->status" /></x-ui.table.td>
+                            <x-ui.table.td class="!whitespace-normal text-xs">
+                                @if ($run->error)
+                                    <span class="text-red-600 dark:text-red-400">{{ $run->error }}</span>
+                                @else
+                                    {{ collect($run->counts ?? [])->map(fn ($n, $k) => str_replace('_', ' ', $k).': '.$n)->join(', ') }}
+                                @endif
+                            </x-ui.table.td>
+                            <x-ui.table.td align="end" class="text-xs text-zinc-500">{{ $run->started_at->diffForHumans() }}</x-ui.table.td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
             @endif
         </x-ui.panel>
     </div>

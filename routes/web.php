@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GitHubAccountController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ResourceFileController;
@@ -27,6 +28,7 @@ use App\Livewire\Reports\Index as ReportIndex;
 use App\Livewire\Resources\Index as ResourceIndex;
 use App\Livewire\Reviews\Index as ReviewIndex;
 use App\Livewire\Reviews\Show as ReviewShow;
+use App\Livewire\Settings\GitHub as GitHubSettings;
 use App\Livewire\Settings\Notifications as NotificationSettings;
 use App\Livewire\Settings\Password;
 use App\Livewire\Settings\Profile;
@@ -96,6 +98,9 @@ Route::middleware('auth')->group(function () {
     Route::view('settings/appearance', 'settings.appearance')->name('settings.appearance');
     Route::get('settings/two-factor', TwoFactor::class)->name('settings.two-factor');
     Route::get('settings/notifications', NotificationSettings::class)->name('settings.notifications');
+    Route::get('settings/github', GitHubSettings::class)->name('settings.github');
+    Route::get('github/connect', [GitHubAccountController::class, 'connect'])->middleware('throttle:10,1')->name('github.connect');
+    Route::get('github/callback', [GitHubAccountController::class, 'callback'])->middleware('throttle:10,1')->name('github.callback');
 
     // System Administration (super administrators): 2FA required, recent password confirmation.
     Route::prefix('system')->name('system.')

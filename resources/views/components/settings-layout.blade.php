@@ -11,6 +11,9 @@
             <flux:navlist.item icon="key" :href="route('settings.password')" :current="request()->routeIs('settings.password')" wire:navigate>{{ __('Password') }}</flux:navlist.item>
             <flux:navlist.item icon="shield-check" :href="route('settings.two-factor')" :current="request()->routeIs('settings.two-factor')" wire:navigate>{{ __('Two-factor') }}</flux:navlist.item>
             <flux:navlist.item icon="bell" :href="route('settings.notifications')" :current="request()->routeIs('settings.notifications')" wire:navigate>{{ __('Notifications') }}</flux:navlist.item>
+            @if (app(\App\Services\GitHub\GitHubClient::class)->canLinkAccounts() || auth()->user()->githubAccount()->exists())
+                <flux:navlist.item icon="code-bracket" :href="route('settings.github')" :current="request()->routeIs('settings.github')" wire:navigate>{{ __('GitHub') }}</flux:navlist.item>
+            @endif
             <flux:navlist.item icon="swatch" :href="route('settings.appearance')" :current="request()->routeIs('settings.appearance')" wire:navigate>{{ __('Appearance') }}</flux:navlist.item>
         </flux:navlist>
     </nav>

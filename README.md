@@ -1,58 +1,92 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# FreeDev Hub
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Mentorship, competency tracking, project management and performance evaluation
+platform for [FreeDev](https://freedev.dev/). Mentees progress from beginner to
+professional autonomy through training, projects, mentor validations and
+individual project evaluations.
 
-## About Laravel
+Core principle: **Learn → Practice → Submit → Review → Validate → Progress.**
+Only mentor-validated work and published evaluations count toward official
+progression. GitHub activity is an indicator only and never validates work.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Layer | Technology |
+|---|---|
+| Backend | PHP 8.4, Laravel 13, Fortify 1 (headless auth, 2FA) |
+| UI | Livewire 4, Flux UI 2 (free), Tailwind CSS 4, Alpine (via Livewire), Chart.js 4 |
+| Authorization | Spatie Laravel Permission 8, Laravel policies |
+| Database | MySQL 8 (production), SQLite (local development, tests) |
+| Build | Vite 8 (Node ≥ 20) |
+| Tests | PHPUnit 12, Laravel Pint |
+| Integrations | GitHub App (REST API + signed webhooks) |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Roles
 
-## Learning Laravel
+- **Administrator** — users, cohorts, mentorships, skills, evaluation templates, platform analytics.
+- **Mentor** — mentees, projects and tasks, training assignments, reviews, competency assessments, evaluations.
+- **Mentee** — assigned work, submissions with evidence, weekly reports, progress card.
+- **Super administrator** — technical settings only (mail, integrations, features, resources, health, security, audit). 2FA mandatory.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Local setup
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed     # demo data in local/testing only
+npm install && npm run build   # or: npm run dev
+composer run dev               # server, queue worker, logs and Vite
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Demo accounts (password `password`): `admin@freedev.test`, `mentor@freedev.test`,
+`mentee@freedev.test`, `superadmin@freedev.test` (2FA setup required for System).
 
-## Contributing
+Create the first real super administrator with
+`php artisan system:create-super-admin you@example.org`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Tests and quality
 
-## Code of Conduct
+```sh
+php artisan test          # PHPUnit (SQLite in memory)
+vendor/bin/pint --test    # code style
+composer audit && npm audit --omit=dev
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+CI (`.github/workflows/ci.yml`) runs Pint, PHPUnit on SQLite and MySQL 8.4, the
+frontend build and dependency audits on every push to `main` and every pull request.
 
-## Security Vulnerabilities
+## GitHub integration
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Configured by a super administrator in **System → Integrations**; the platform
+works without it.
 
-## License
+1. Create a GitHub App with **read-only** repository permissions: Metadata,
+   Contents, Issues, Pull requests. Subscribe to events: Push, Issues,
+   Pull request, Pull request review (installation events are always sent).
+2. Set the webhook URL to `https://<host>/github/webhook` with a webhook secret,
+   and the user authorization callback URL to `https://<host>/github/callback`.
+3. Enter the App ID, client ID/secret, webhook secret and private key in
+   System → Integrations (stored encrypted), enable it and test the connection.
+4. Install the App on the organization/repositories, then link repositories in
+   a project's Settings tab. Users link their account in Settings → GitHub
+   (verified through GitHub OAuth; no token is stored).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Synchronization runs on webhooks, on demand and hourly (`github:sync`) through
+the queue. Requires a running queue worker and scheduler.
+
+## Deployment
+
+Examples in [`deploy/`](deploy) (Nginx with security headers, Supervisor queue
+worker, scheduler crontab, deployment script) and
+[`.env.production.example`](.env.production.example). Production needs PHP 8.4
+with `pdo_mysql` and `intl`, MySQL 8, a queue worker, the scheduler cron, and
+`SESSION_DRIVER=database`.
+
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md) — product specification and engineering rules.
+- [`docs/PROGRESS.md`](docs/PROGRESS.md) — delivered phases and known issues.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — architecture decision records.
+- [`docs/AUDIT.md`](docs/AUDIT.md) — production-readiness audit and blockers.

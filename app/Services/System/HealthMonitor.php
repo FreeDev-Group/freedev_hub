@@ -3,7 +3,9 @@
 namespace App\Services\System;
 
 use App\Enums\HealthStatus;
+use App\Enums\SyncStatus;
 use App\Models\IntegrationSetting;
+use App\Models\Repository;
 use App\Models\SystemHealthCheck;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -149,7 +151,18 @@ class HealthMonitor
             default => HealthStatus::Ok,
         };
 
-        return $this->result($status, $enabled->map(fn ($i) => $i->provider.': '.$i->status->label())->join(', '));
+        $summary = $enabled->map(fn ($i) => $i->provider.': '.$i->status->label())->join(', ');
+
+        // Repositories whose latest GitHub synchronization failed.
+        if ($enabled->contains('provider', 'github')) {
+            $failed = Repository::where('sync_status', SyncStatus::Failed)->count();
+            if ($failed > 0) {
+                $status = $status === HealthStatus::Failing ? $status : HealthStatus::Warning;
+                $summary .= ' · '.trans_choice(':count repository failed to synchronize|:count repositories failed to synchronize', $failed);
+            }
+        }
+
+        return $this->result($status, $summary);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Livewire\Progress;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Services\GitHub\GitHubStats;
 use App\Services\MenteeProgress;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -27,9 +28,9 @@ class Show extends Component
         $this->mentee = $mentee;
     }
 
-    public function render(MenteeProgress $progress): View
+    public function render(MenteeProgress $progress, GitHubStats $github): View
     {
-        $mentee = $this->mentee->load(['cohort', 'activeMentorship.mentor']);
+        $mentee = $this->mentee->load(['cohort', 'activeMentorship.mentor', 'githubAccount']);
 
         $evaluations = $progress->evaluations($mentee);
         $tasks = $progress->validatedTasks($mentee);
@@ -46,6 +47,7 @@ class Show extends Component
             'feedback' => $progress->feedback($mentee, $evaluations),
             'timeline' => $progress->timeline($mentee, $tasks, $trainings, $evaluations),
             'chart' => $progress->evolutionChart($evaluations),
+            'github' => $github->forUser($mentee),
             'averageScore' => $evaluations->isEmpty() ? null : round($evaluations->avg(fn ($e) => (float) $e->final_score), 1),
         ])->title(__('Progress card: :name', ['name' => $mentee->name]));
     }

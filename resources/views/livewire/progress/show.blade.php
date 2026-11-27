@@ -166,6 +166,23 @@
                 @endif
             </x-ui.panel>
 
+            @if ($github)
+                <x-ui.panel :heading="__('GitHub activity')" :description="__('Indicator only, from linked project repositories. Not part of official progression.')">
+                    <a href="{{ $github['account']->url() }}" target="_blank" rel="noopener noreferrer" class="text-sm font-medium text-zinc-900 hover:underline dark:text-white">{{ '@'.$github['account']->login }}</a>
+                    <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                        @foreach (\App\Enums\GitHubActivityType::cases() as $type)
+                            <div>
+                                <dt class="text-xs text-zinc-500">{{ $type->label() }}</dt>
+                                <dd class="mt-0.5 font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $github['counts'][$type->value] }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                    @if ($github['last_at'])
+                        <flux:text size="sm" class="mt-3">{{ __('Last activity :time', ['time' => \Illuminate\Support\Carbon::parse($github['last_at'])->diffForHumans()]) }}</flux:text>
+                    @endif
+                </x-ui.panel>
+            @endif
+
             <x-ui.panel :heading="__('Achievement timeline')">
                 @if ($timeline->isEmpty())
                     <x-ui.empty-state icon="clock" :heading="__('No achievements yet')" :description="__('Validated work, assessments and evaluations appear here.')" />

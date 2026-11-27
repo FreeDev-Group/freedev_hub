@@ -44,8 +44,9 @@ class Show extends Component
         $this->project = $project;
         $this->initialTask = request()->integer('task') ?: null;
 
-        if (! in_array($this->tab, ['board', 'list', 'milestones', 'evaluations', 'settings'], true)
-            || ($this->tab === 'settings' && ! auth()->user()->can('manage', $project))) {
+        if (! in_array($this->tab, ['board', 'list', 'milestones', 'evaluations', 'activity', 'settings'], true)
+            || ($this->tab === 'settings' && ! auth()->user()->can('manage', $project))
+            || ($this->tab === 'activity' && ! $project->repositories()->exists())) {
             $this->tab = 'board';
         }
     }

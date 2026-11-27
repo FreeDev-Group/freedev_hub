@@ -3,13 +3,16 @@
 namespace App\Livewire\System;
 
 use App\Livewire\Concerns\ConfirmsPassword;
+use App\Models\GitHubSyncRun;
 use App\Models\IntegrationSetting;
+use App\Models\Repository;
 use App\Models\SystemHealthCheck;
 use App\Models\SystemSetting;
 use App\Services\System\AuditLogger;
 use App\Services\System\Integrations as IntegrationRegistry;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -68,6 +71,15 @@ class Integrations extends Component
         Flux::toast($result['message'], variant: $result['status']->value === 'ok' ? 'success' : 'danger');
     }
 
+    public function syncGitHub(AuditLogger $audit): void
+    {
+        $this->authorize('manage', SystemSetting::class);
+        Artisan::call('github:sync');
+        $audit->record('integrations.github_sync_requested');
+
+        Flux::toast(trim(Artisan::output()), variant: 'success');
+    }
+
     public function render(): View
     {
         $definitions = IntegrationRegistry::definitions();
@@ -76,6 +88,10 @@ class Integrations extends Component
             'definitions' => $definitions,
             'settings' => IntegrationSetting::whereIn('provider', array_keys($definitions))->get()->keyBy('provider'),
             'history' => SystemHealthCheck::where('check', 'like', 'integration.%')->latest('checked_at')->limit(10)->get(),
+            'syncRuns' => GitHubSyncRun::latest('started_at')->latest('id')->limit(15)->get(),
+            'repositoryCount' => Repository::where('provider', 'github')->count(),
+            'webhookUrl' => route('github.webhook'),
+            'callbackUrl' => route('github.callback'),
         ])->title(__('Integrations'));
     }
 }

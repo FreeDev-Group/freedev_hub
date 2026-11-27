@@ -1,0 +1,482 @@
+
+# FreeDev Hub — Development Progress
+
+## Current Status
+
+Phase: 09 (GitHub integration) + CI + second production-readiness audit
+Status: Not production-ready — 3 blockers in docs/AUDIT.md (backups, MySQL CI run, live GitHub check)
+
+## Roadmap
+
+- [x] Phase 01 — Foundation & Design System
+- [x] Phase 02 — Mentorship Management
+- [x] Phase 03 — Skills & Training
+- [x] Phase 04 — Projects & Tasks
+- [x] Phase 05 — Review & Validation
+- [x] Phase 06 — Performance Evaluation
+- [x] Phase 07 — Progress Cards & Dashboards
+- [x] Phase 08 — Super Administrator & System Administration
+- [x] Phase 09 — GitHub Integration (verified with HTTP fakes; live check pending)
+- [ ] Phase 10 — Production Readiness (CI, deployment templates and audit done; blockers open)
+
+## Completed Work
+
+### Phase 01
+
+Stack: Laravel 13, Livewire 4, Flux UI 2 (free), Tailwind 4, Spatie Permission 8, Fortify 1 (headless auth).
+
+- Authentication (Fortify): login, logout, forgot/reset password, login rate limiting.
+  Public registration disabled. Deactivated users (`users.is_active`) cannot log in
+  and are signed out of active sessions (`EnsureUserIsActive`).
+- Roles & permissions: `App\Enums\Role` (admin, mentor, mentee) and
+  `App\Enums\Permission`; role → permission mapping in `Role::permissions()`,
+  synced by the idempotent `RolesAndPermissionsSeeder`. `role` / `permission`
+  middleware aliases registered.
+- Role-based dashboard (`DashboardController`): admin overview with real user
+  statistics and recent users; mentor and mentee dashboards with empty states;
+  guidance page for users without a role.
+- Role-based navigation (`App\Support\Navigation`): items appear only when their
+  route exists and the user holds the required permission.
+- Application layout: collapsible sticky sidebar, mobile header + drawer,
+  user menu, skip link, light/dark/system appearance.
+- Design system (`resources/css/app.css`): slate neutral scale, #2563EB accent,
+  status colors, Inter (self-hosted via Vite fonts), focus-visible rings.
+- Reusable components (`resources/views/components/ui`): `page-header`,
+  `panel`, `stat`, `empty-state`, `badge` (enum-driven), `table` (+ `th`/`td`),
+  `confirm-dialog`, `action-message`; plus `app-logo`, `settings-layout`.
+- Settings (Livewire): profile (name, email, language), password, appearance.
+  Business logic in `App\Actions\Settings\*`.
+- Localization: English default, French (`lang/fr.json`, `lang/fr/auth.php`,
+  `lang/fr/passwords.php`), per-user locale applied by `SetLocale`.
+- Seeders: roles/permissions (all environments); demo users (local/testing only,
+  password `password`): admin@freedev.test, mentor@freedev.test, mentee@freedev.test.
+- Tests: 30 feature tests (auth, password reset, deactivation, registration
+  disabled, rate limiting, role permissions, dashboards, navigation filtering,
+  settings, locale).
+
+### Phase 02
+
+- User management (admin, `admin/users`): searchable/filterable paginated list
+  (name/email, role, cohort, status), create/edit (single role per user, cohort,
+  language), deactivate/reactivate with confirmation. New accounts receive a
+  set-password link (random initial password). Guards: no self-deactivation, no
+  removal of own admin role, no role change or deactivation while the user has
+  an active mentorship. No hard deletion of users.
+- Cohorts (admin, `admin/cohorts`): CRUD in modals, status enum
+  (planned/active/completed/archived), date validation, deletion only when empty.
+  Mentees belong to one current cohort (`users.cohort_id`).
+- Mentorships (admin, `admin/mentorships`): one active mentor per mentee,
+  assign/reassign (previous assignment ended, never deleted), end with a
+  required reason, active/history views, unassigned-mentee callout. Assignment
+  runs in a transaction with a row lock on the mentee.
+- Mentor workspace: `mentees` list (active mentees only, open goals, report
+  status) and mentee profile (`mentees/{mentee}`) with development goals
+  (create/edit, status, due date, overdue flag) and weekly report feedback.
+  Former mentors lose access.
+- Mentee workspace: `weekly-reports` — one report per ISO week, editable until
+  reviewed, history with mentor feedback.
+- Profile access (`UserPolicy::viewMenteeProfile`): the mentee, their active
+  mentor, or an administrator. Goals/feedback only by the active mentor.
+- Dashboards: mentor (assigned mentees, reports awaiting feedback), mentee
+  (mentor, cohort, open goals). Navigation gained Users, Mentorships, Cohorts,
+  Mentees, Weekly reports.
+- Policies: `UserPolicy`, `CohortPolicy`, `MentorshipPolicy`,
+  `DevelopmentGoalPolicy`, `WeeklyReportPolicy`. Business logic in
+  `app/Actions/{Users,Cohorts,Mentorship}`.
+- Reusable UI added: `x-ui.toolbar`, `x-ui.pagination`, shared
+  `partials/weekly-report`, flash-to-toast support in the app layout.
+- Demo data: 3 cohorts, reassignment history, goals and reports.
+- Tests: 67 passing (37 new: user, cohort and mentorship management, profile
+  access, goals, weekly reports, dashboards, navigation).
+
+### Phase 03
+
+- Skill framework (admin, `admin/skills`): categories and skills (unique per
+  category), archive/restore, deletion only when unused / empty.
+- Competency assessments (mentee profile → Competencies tab): active mentor
+  records level 0–4 (`CompetencyLevel` enum) with required justification and
+  optional evidence link. Append-only history; current level = latest
+  assessment; per-skill history timeline. Archived skills cannot be assessed.
+  Mentees and admins have read-only access.
+- Training catalog (`training`): internal/external training (URL required for
+  external, http/https only), estimated hours, linked skills, search and
+  type/skill filters, archive/restore. Managed by admins and mentors
+  (`trainings.manage`); visible to all roles (`trainings.view`).
+- Learning paths (`training/paths`): ordered sequences of catalog training.
+- Training assignments (mentee profile → Training tab): active mentor assigns
+  a training or a whole path with optional due date; idempotent (already
+  assigned training skipped), archived training skipped.
+- Mentee "Assigned to me" view with Start (Assigned → In progress), overdue
+  flags; mentee dashboard lists open training and links to the own profile.
+- `WorkStatus` enum defines the full review workflow; submission/validation
+  transitions are intentionally deferred to Phase 05 (UI states this).
+- New permissions `trainings.manage`, `trainings.view` — re-run
+  `RolesAndPermissionsSeeder` on deploy.
+- Tests: 90 passing (23 new: skill catalog, assessments and history,
+  training catalog, learning path ordering, assignments, start rules).
+
+### Phase 04
+
+- Projects (`projects`): cards with validated-task progress, blockers and
+  members; search and status filter. Mentors create projects and become lead;
+  members see their projects; admins monitor all projects read-only.
+- Project page (`projects/{project}`): Board, List, Milestones, Settings tabs;
+  search and assignee/milestone/priority filters shared by board and list.
+- Kanban: native Livewire `wire:sort` drag and drop (no new dependency).
+  Only Assigned ↔ In progress and reordering are allowed; review columns are
+  locked and reached only through the Review Center (Phase 05). Disabled while
+  filters are active. Verified with a real browser drag.
+- Tasks (flyout panel): title, description, priority, due date, milestone,
+  assignees (project mentees only), skills practised; start/move back,
+  blocker reporting and resolution, comments, attachments. Leads edit and
+  delete (not once a task entered review).
+- Attachments: private `local` disk, 10 MB, whitelisted types, served only via
+  authorized route (`attachments/{attachment}`); files removed on delete.
+- Milestones: due dates, progress, complete/reopen; deleting keeps tasks.
+- Settings (lead only): details/status/dates, members (lead mentors and
+  mentees; at least one lead; members with open tasks cannot be removed),
+  GitHub repository links (owner/repo or URL, normalized, deduplicated).
+- Mentee dashboard lists open assigned tasks with blocked/overdue flags.
+- Policies: `ProjectPolicy`, `TaskPolicy`, `TaskAttachmentPolicy`. New
+  permissions `projects.view`, `projects.view-all` — re-run
+  `RolesAndPermissionsSeeder` on deploy.
+- Tests: 109 passing (19 new).
+
+### Phase 05
+
+- Workflow (tasks and training, via `Reviewable` contract):
+  Assigned → In progress → Pending review → Validated;
+  Pending review → Changes requested → (Resume) In progress → resubmit.
+- Submissions (`submissions`, `submission_evidences`): assignee/mentee submits
+  from In progress with a summary and at least one evidence item (http/https
+  links and/or up to 5 private files, 10 MB, whitelisted types). Each attempt
+  is kept; state checked under row lock (no double submission).
+- Reviews (`reviews`, one per submission): reviewer, decision, feedback, date.
+  Approval sets `validated_at` / `validated_by`; requesting changes requires
+  feedback. Idempotent for a repeated identical decision; conflicting or
+  stale (superseded) decisions are rejected.
+- Authorization: tasks reviewed by project lead mentors, training by the
+  mentee's active mentor; submitters never review their own work; mentees,
+  admins and other mentors cannot review. Evidence files served only through
+  an authorized route.
+- Review Center (`reviews`): pending queue and "reviewed by me", type filter;
+  review page with work context, evidence, previous submissions, approve
+  (with confirmation dialog) / request changes.
+- Workspaces: task panel shows submit/resume actions, change requests,
+  validation banner and full submission history; mentee training list shows
+  submit/resume and feedback; mentee profile training tab links to reviews;
+  mentor dashboard lists pending reviews. Board review columns remain
+  read-only. Validation does not change competency levels.
+- Verified end to end in a real browser (mentee submits → mentor approves).
+- Tests: 120 passing (11 new).
+
+### Phase 06
+
+- Evaluation templates (admin, `admin/evaluation-templates`): name, description,
+  ordered criteria with whole-percent weights that must total 100% (validated
+  server-side, live total in the form), unique criterion names. One default
+  template; default cannot be archived or deleted; used templates can only be
+  archived. `EvaluationTemplateSeeder` creates the standard 9-criteria template
+  (all environments, idempotent).
+- Project evaluations (`project_evaluations`, `project_evaluation_scores`): one
+  per mentee and project (unique), started by a lead mentor once the project is
+  Completed. Template name, criteria and weights are snapshotted at start, so
+  later template edits never alter history. Draft saves partial scores (0–10)
+  and comments; publishing requires every score plus strengths, areas for
+  improvement and recommendations. Final score = Σ(score × weight) / 10, out of
+  100, stored on publish with publisher and date. Published evaluations are
+  final; publishing twice is a no-op.
+- Pedagogical closure (project → Evaluations tab): allowed only for completed
+  projects where every participating mentee has a published evaluation
+  (`projects.closed_at` / `closed_by`). Closed projects keep the Completed
+  status and their membership is frozen. Evaluated mentees cannot be removed.
+- Access: lead mentors write; administrators read all; a mentee sees only
+  their own published evaluation (project tab, dashboard, evaluation page).
+- UI: project Evaluations tab (status, score, template picker, close with
+  confirmation), evaluation page (live score preview, publish confirmation),
+  mentor `evaluations` queue (to do / published / all), mentor dashboard
+  "Pending project evaluations", mentee dashboard "Project evaluations".
+- Policies: `EvaluationTemplatePolicy`, `ProjectEvaluationPolicy`,
+  `ProjectPolicy::evaluate`. Actions in `app/Actions/Evaluations`.
+- Demo data: completed "Portfolio generator" project with one published and
+  one draft evaluation. French translations added.
+- Tests: 134 passing (14 new).
+- Not verified in a real browser this phase (feature tests render all new
+  components). Local database not re-migrated: run `php artisan migrate`
+  and `php artisan db:seed --class=EvaluationTemplateSeeder`.
+
+### Phase 07
+
+- Progress card (`progress` for the mentee's own card, `progress/{mentee}`;
+  "My progress" in navigation, "Progress card" on mentee profiles): identity,
+  mentor and cohort; stats (validated tasks/training, evaluated projects,
+  average score); performance evolution chart; projects with published
+  scores; current competency levels; validated tasks and training;
+  development goals; mentor feedback (weekly reports, reviews, evaluation
+  recommendations); achievement timeline. Access via
+  `UserPolicy::viewMenteeProfile` (mentee, active mentor, administrators).
+- `App\Services\MenteeProgress`: single source of official progression,
+  built only from validated work, latest explicit assessments and published
+  evaluations (drafts and pending submissions never count). Aggregated
+  per-mentee summaries for lists (no N+1).
+- `App\Services\PlatformAnalytics` / admin dashboard: mentees (without
+  mentor), mentors (active mentorships), pending validations, pending
+  evaluations; monthly average score chart; project completion by status;
+  cohort progression table; skills distribution chart.
+- Mentor dashboard: mentee progression rows (validated tasks, training
+  ratio, latest score, blocked/overdue flags) linking to progress cards;
+  overdue tasks and blockers in led projects; pending evaluations.
+- Mentee dashboard: learning progress bars, recent validated achievements,
+  "My progress" shortcut.
+- Charts: Chart.js 4 (tree-shaken, `resources/js/charts.js`), reusable
+  `<x-ui.chart>` Alpine component, re-renders on light/dark switch.
+  Requires `npm install && npm run build` on deploy.
+- French translations added.
+- Tests: 145 passing (11 for this phase).
+- Not verified in a real browser this phase (assets built; feature tests
+  render all pages).
+- Audit fixes (against AGENTS.md):
+  - Authorization: published evaluations are now viewable by anyone allowed
+    to see the mentee's progress card (mentee, active mentor, admin). The
+    active mentor previously got 403 from score links when not project lead.
+    Drafts stay restricted to lead mentors and admins.
+  - Mentor dashboard progression figures were computed for a different set
+    of mentees than the 8 listed (unordered subset); now uses the listed ones.
+  - Admin breadcrumbs on the progress card linked to the mentor-only Mentees
+    page (403); they now point to Mentorships. The evaluation page no longer
+    links to a project the viewer cannot open.
+  - Admin dashboard regained the Phase 01 user statistics (accounts and
+    deactivated) in the recent users panel.
+  - Progress card task/training lists state when they show only the latest 8.
+  - Removed an N+1 query on training titles in mentor feedback; enum used
+    instead of a status string in analytics.
+
+### Phase 08
+
+Delivered incrementally as 08a–08g; mentorship, validation and evaluation
+rules are unchanged.
+
+- 08a Role and workspace: fourth role `super_admin` (`Role::SuperAdmin`) with
+  only technical permissions (`system.manage`, `resources.manage`,
+  `resources.view`); no access to organizational administration. Admins can
+  no longer assign the role or edit/deactivate super admin accounts (policy
+  and actions). Dedicated "System" navigation group; `/dashboard` redirects
+  super admins to the technical dashboard (`system/`). All `system/*` routes
+  require `SystemSettingPolicy::manage`, confirmed 2FA
+  (`two-factor.super-admin`) and a password confirmation younger than 15 min;
+  sensitive Livewire actions re-check it (`ConfirmsPassword`).
+  Bootstrap: `php artisan system:create-super-admin {email}`.
+- 08b General settings (`system/general`): app name, logo (private disk,
+  served by `branding.logo`), default language, timezone, set-password
+  e-mails on account creation, link validity, maintenance mode (everyone but
+  super admins gets a 503 page; sign-in stays available). Typed key/value
+  store `SystemSettings` (`system_settings`), applied in memory at boot by
+  `ConfigurationApplier`; `.env` is never written. "Revert last change"
+  restores the previous value of each key.
+- 08c Mail & SMTP (`system/mail`): host/port/encryption/username/password/
+  sender; password encrypted at rest, masked, blank keeps it. Save tests the
+  SMTP connection first; nothing is stored if it fails (previous config stays
+  active). Connection test without saving, test e-mail, editable templates
+  (password reset/invitation, test e-mail) applied via
+  `ResetPassword::toMailUsing`, delivery history (`email_deliveries`, from
+  `MessageSent` + failed tests). SSRF guard (`HostGuard`): public addresses
+  only, whitelisted SMTP ports; private networks only when
+  `SYSTEM_ALLOW_PRIVATE_NETWORK=true` (default true only for `APP_ENV=local`).
+- 08d Integrations (`system/integrations`): GitHub App configuration (app id,
+  client id/secret, webhook secret, PEM key validated with OpenSSL), secrets
+  encrypted (`encrypted:array`) and masked, enable/disable (requires complete
+  config), connection test (JWT against the fixed `api.github.com/app`),
+  status and check history. Synchronization itself is Phase 09.
+- 08e Resource Center: categories (7 defaults seeded in all environments),
+  resources with URL or private file, icon (validated), access instructions,
+  draft/published/archived, role and cohort visibility
+  (`resource_visibilities`; each rule type restricts only when present).
+  Management at `system/resources`; library at `resources` for every role,
+  with search and category filter; files only through an authorized route.
+- 08f Feature management (`system/features`): Resource Center, Weekly
+  reports, Learning paths. Disabled modules are hidden (navigation, panels,
+  buttons) and blocked server-side (routes → 404, actions → validation
+  error); data is kept. Core workflows cannot be disabled.
+- 08g System health and security: real checks (database, queue/failed jobs,
+  scheduler heartbeat, disk, integrations, sanitized log errors of the last
+  24 h, backups, version) — undeterminable states are "Unknown"; scheduled
+  `system:heartbeat` (every minute) and `system:health-check` (every 5 min),
+  results in `system_health_checks` (7-day history). Security page: super
+  admins (invite, deactivate; the last active one is protected), active
+  sessions (database driver; referenced by SHA-256 hash, never by id) with
+  revoke, read-only role × permission matrix. Audit log (`audit_logs`,
+  filterable): settings, mail, integrations, features, resources, super
+  admin and session actions, user creation/role change/(de)activation,
+  super admin sign-ins; secret-looking keys are always redacted.
+- Two-factor authentication (Fortify): settings page for every user
+  (QR code, confirmation, recovery codes), login challenge; mandatory and
+  non-disablable for super admins.
+- Demo: `superadmin@freedev.test` / `password` (2FA setup required on first
+  access to System) and four public documentation links.
+- French translations added. Tests: 172 passing (25 new in
+  `tests/Feature/System`).
+- Deploy: `php artisan migrate`, `db:seed --class=RolesAndPermissionsSeeder`,
+  `db:seed --class=ResourceCategorySeeder`, create the first super admin,
+  run the scheduler (`schedule:run` cron), keep the database session driver
+  for session management, optionally set `APP_VERSION`.
+- Not verified in a real browser this phase (all pages render in feature
+  tests; assets rebuilt).
+
+### Global UI/UX (AGENTS.md §6)
+
+Business rules are unchanged; validation, review and evaluation workflows
+only gained notification hooks.
+
+- Application shell: sticky top bar (`partials/topbar`) next to the
+  collapsible sidebar; mobile drawer, secondary entries grouped in a "More"
+  menu below `md`. Profile menu shows the role, My progress, Notifications.
+  Sidebar gained Inbox and Calendar (Calendar hidden when the role has no
+  dated records, e.g. super admins).
+- Global search / command palette (`livewire:global-search`, Ctrl/Cmd+K or
+  the search button): debounced, categorized (people, cohorts, projects,
+  tasks, training, competencies, published evaluations, resources) plus
+  pages and quick actions; arrow keys + Enter, recent searches and visited
+  results in localStorage, loading/empty states. `App\Services\Search\
+  GlobalSearch` scopes each category like its page (mentors: active mentees
+  and own projects; mentees: own projects/evaluations; super admins never
+  appear in user results).
+- Quick actions (`App\Support\QuickActions`): role- and permission-filtered
+  ("New" menu and palette). Create links open the existing modals with
+  `?new=1` (projects, cohorts, training, resources) only when authorized.
+- Notification center: database notifications (new `notifications` table,
+  `users.notification_preferences`). Events: task assigned (new assignees
+  only), training assigned, work submitted (to reviewers), review decision
+  (to submitter), evaluation published (to mentee), deadline reminders
+  (`notifications:deadline-reminders`, daily 08:00, once per item). Bell
+  with unread counter (60 s poll), mark one/all as read, links via
+  `notifications/{id}/open` (owner only, same-host redirect), full page
+  with unread/type filters, Settings → Notifications (in-app on by default,
+  e-mail opt-in, queued through the configured SMTP). Messages are written
+  in the recipient's language.
+- Operational inbox (`inbox`, `App\Services\OperationalInbox`): live
+  action items per role (see ADR-021); top bar count cached 60 s.
+- Calendar (`calendar`): month / week / agenda, type filter, keyboard and
+  mobile friendly; reads existing due dates only (ADR-021).
+- Tables: reusable `WithSorting` concern + sortable `x-ui.table.th`
+  (`aria-sort`, URL `sort`/`dir`, whitelisted columns) on Users, Cohorts,
+  Mentorships, Mentees. Mentees list gained pagination, e-mail search,
+  cohort filter and clear filters; Review Center gained mentee search,
+  order and clear filters; Evaluations gained search.
+- Project page deep links: `projects/{id}?task={taskId}` opens the task
+  panel (used by notifications, search, inbox, calendar).
+- Language selector (`POST locale`) and appearance selector in the top bar.
+- Audit: script check that every `wire:click`/`wire:submit`/`wire:init`
+  target exists on its component, every `route()` name is registered and
+  no placeholder `href="#"` remains — no issues found.
+- French translations added (125 strings).
+- Verified in headless Chromium (mentor): login, Ctrl+K, search, arrow/Enter
+  navigation, bell, inbox, calendar month/agenda, `?new=1` modal, 390 px
+  mobile (no horizontal scroll), dark mode; no JS errors.
+- Tests: 189 passing (17 new in `tests/Feature/Workspace`).
+- Deploy: `php artisan migrate`, `npm run build`, keep the scheduler and a
+  queue worker running (e-mail notifications are queued).
+
+### Production-readiness audit (2026-11-27)
+
+See `docs/AUDIT.md` for verified areas, blockers and remaining issues.
+
+- Settings changes signal `queue:restart` so queued e-mails use the current
+  SMTP configuration (workers load settings at boot).
+- Notification redirects follow only same-host or strict relative URLs.
+- Invalid board status / feature keys return 422 / 404 instead of 500.
+- `TRUSTED_PROXIES` env (`config/app.trusted_proxies`) for load balancers.
+- `Model::preventLazyLoading()` outside production (suite: no N+1 found).
+- Fixed the flaky user search test (random e-mails matched the term).
+- Tests: 192 passing (3 new), two consecutive full runs.
+
+### Phase 09 — GitHub integration (2026-11-27)
+
+Mentorship, validation and evaluation rules are unchanged: GitHub activity is
+an indicator and is never read by progression, reviews or evaluations.
+
+- GitHub App client (`App\Services\GitHub\GitHubClient`): JWT → installation
+  token (cached encrypted 50 min), fixed `api.github.com` host, Link-header
+  pagination with page caps, rate limits raised as `RateLimited` (job released
+  until reset), sanitized error messages.
+- Repository sync (`RepositorySynchronizer`, job `SyncGitHubRepository`, unique
+  per repository): metadata (GitHub id, installation, default branch,
+  visibility), commits, issues (PRs excluded), pull requests (merged state),
+  submitted code reviews. Incremental since last success (1 h overlap; first
+  run 90 days), idempotent upserts (`github_activities`, unique per repository,
+  type and GitHub id). Triggers: repository linked, "Sync" in project
+  Settings (lead), "Synchronize all" in System → Integrations, hourly
+  `github:sync`, App installation webhooks.
+- Webhooks (`POST github/webhook`, outside the web/session stack): signature
+  check, 404 when disabled, ping, delivery-id de-duplication, queued
+  processing (`ProcessGitHubWebhook`) of push, issues, pull_request,
+  pull_request_review, installation and installation_repositories; repository
+  names matched case-insensitively; unlinked repositories ignored.
+- Verified identity (Settings → GitHub, shown when OAuth is configured or an
+  account is linked): GitHub OAuth with single-use state; only id + login kept;
+  one GitHub account per user and vice versa; link/unlink audited.
+- Statistics (`GitHubStats`, SQL aggregates): project "GitHub" tab (totals per
+  type, contributors mapped to users with member flag, recent activity,
+  sync state) for project viewers; progress card "GitHub activity" panel
+  (own linked account, member projects only) and counts in Settings → GitHub.
+- History and errors: `github_sync_runs` (scheduled/manual/linked/
+  installation/webhook, counts, sanitized error) listed in System →
+  Integrations with webhook and callback URLs; per-repository status and last
+  error in project Settings; System → Health warns on failed repositories.
+  Retention: deliveries 14 days, runs 90 days (pruned by `github:sync`).
+- New tables: `github_accounts`, `github_activities`, `github_sync_runs`,
+  `github_webhook_deliveries`; sync columns on `repositories`. Duplicate
+  repository links are now detected case-insensitively.
+- French translations added. Tests: 203 passing (11 new in `tests/Feature/GitHub`).
+- Deploy: `php artisan migrate`; configure the GitHub App as in README;
+  queue worker and scheduler required.
+
+### CI, documentation and deployment (2026-11-27)
+
+- GitHub Actions (`.github/workflows/ci.yml`): Pint, PHPUnit on SQLite and
+  MySQL 8.4, `npm run build`, `composer audit` + `npm audit`.
+- README replaced; AGENTS.md stack updated; `AGENTS.md`, `CLAUDE.md` and
+  `docs/` are no longer git-ignored.
+- `deploy/` templates (Nginx + security headers, Supervisor worker, crontab,
+  deploy script) and `.env.production.example`.
+
+## Known Issues
+
+- Production blockers (backups, MySQL CI run, live GitHub verification) and
+  GitHub limitations are listed in `docs/AUDIT.md`.
+- Lazy loading now throws outside production: eager-load relations in new
+  code, or pages will fail locally.
+
+- Frontend build requires Node ≥ 20 (Vite 8). The default `node` on the dev
+  machine is 18; use `nvm use 20`.
+- French validation messages (`lang/fr/validation.php`) are not yet provided.
+- Mentorship assignments are not written to `audit_logs`; their traceability
+  stays in the `mentorships` table (assigned_by, ended_by, end_reason).
+- The `intl` PHP extension is not installed locally; avoid `Number::*`
+  formatting helpers (or install `php-intl` on servers).
+- Platform-wide notification settings (AGENTS.md §9 General Settings) are
+  not implemented; delivery is controlled per user only.
+- Calendar has no mentor meetings, training sessions, evaluation deadlines
+  or internal events: no such dated entities exist yet, so these types are
+  hidden rather than simulated.
+- Bulk actions on tables are not implemented (no bulk workflow exists that
+  is safe to batch); sorting is on the main admin/mentor tables only.
+- Search uses `LIKE '%term%'`, which cannot use indexes; fine at current
+  scale, revisit (FULLTEXT) if data grows.
+- Roles and permissions are code-defined and shown read-only in System →
+  Security (see ADR-019); custom roles are not supported.
+- SMTP host checks resolve DNS before connecting; a DNS-rebinding attacker
+  controlling the configured host could still change its address between
+  check and connection. Only super admins (2FA, re-authenticated) can set it.
+- Delivery history records messages handed to the mail server, not final
+  inbox delivery (no bounce/webhook tracking).
+- Laravel Boost (referenced in CLAUDE.md) was not installed: `boost:install`
+  regenerates AGENTS.md and the project guidelines.
+
+## Next Action
+
+1. Push to GitHub and confirm all CI jobs pass, in particular `PHPUnit (mysql)`.
+2. Configure backups (database + `storage/app/private`).
+3. Create and install the GitHub App, then verify webhooks, OAuth linking and a
+   manual sync on a real repository.
+4. Phase 10: browser/responsive pass on Phases 06–09 pages, CSP, French
+   validation messages.

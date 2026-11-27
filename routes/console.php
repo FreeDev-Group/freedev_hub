@@ -2,11 +2,16 @@
 
 use App\Actions\Notifications\SendDeadlineReminders;
 use App\Enums\Role;
+use App\Jobs\SyncGitHubRepository;
+use App\Models\GitHubSyncRun;
+use App\Models\Repository;
 use App\Models\User;
+use App\Services\GitHub\GitHubClient;
 use App\Services\System\AuditLogger;
 use App\Services\System\HealthMonitor;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 
@@ -55,3 +60,27 @@ Artisan::command('notifications:deadline-reminders', function (SendDeadlineRemin
 })->purpose('Notify assignees of tasks and training due tomorrow');
 
 Schedule::command('notifications:deadline-reminders')->dailyAt('08:00')->withoutOverlapping();
+
+Artisan::command('github:sync {--repository=* : Repository ids (default: all linked repositories)}', function (GitHubClient $client) {
+    if (! $client->enabled()) {
+        $this->warn('The GitHub integration is not enabled; nothing to synchronize.');
+
+        return 0;
+    }
+
+    $count = 0;
+    Repository::where('provider', 'github')
+        ->when($this->option('repository'), fn ($q, $ids) => $q->whereKey($ids))
+        ->each(function (Repository $repository) use (&$count) {
+            SyncGitHubRepository::dispatch($repository, 'scheduled');
+            $count++;
+        });
+
+    // Retention: delivery ids are only needed for replay protection.
+    DB::table('github_webhook_deliveries')->where('received_at', '<', now()->subDays(14))->delete();
+    GitHubSyncRun::where('started_at', '<', now()->subDays(90))->delete();
+
+    $this->info("{$count} repository synchronization(s) queued.");
+})->purpose('Queue GitHub reconciliation for linked repositories');
+
+Schedule::command('github:sync')->hourly()->withoutOverlapping();

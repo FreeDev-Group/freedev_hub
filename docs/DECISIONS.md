@@ -1,0 +1,188 @@
+
+# FreeDev Hub — Architecture Decisions
+
+## ADR-001 — Application Architecture
+
+Decision: Laravel modular monolith.
+Reason: Simplicity, maintainability and scalability.
+
+## ADR-002 — Achievement Validation
+
+Decision: Mandatory mentor validation.
+Reason: Ensure reliable and verified mentee progression.
+
+## ADR-003 — Performance Evaluation
+
+Decision: Configurable weighted evaluation criteria.
+Reason: Consistent individual performance assessment.
+
+## ADR-004 — GitHub Integration
+
+Decision: Asynchronous synchronization using GitHub App.
+Reason: Security, reliability and loose coupling.
+
+## ADR-005 — User Interface
+
+Decision: Livewire, Flux UI and Tailwind CSS.
+Reason: Consistent, reactive and maintainable interfaces.
+
+## ADR-006 — Authentication
+
+Decision: Laravel Fortify (headless) with Blade/Flux views; public registration disabled.
+Reason: Proven auth flows and rate limiting without custom code. Accounts are
+provisioned by administrators; deactivated accounts are blocked at login and
+signed out mid-session.
+
+## ADR-007 — Roles and Permissions
+
+Decision: Spatie Permission, with roles and permissions defined as PHP enums
+(`App\Enums\Role`, `App\Enums\Permission`) and synced by an idempotent seeder.
+Reason: Single source of truth in code, safe to re-run on every deployment.
+Route/feature checks use permissions; resource-level rules will use Policies.
+
+## ADR-008 — Navigation
+
+Decision: Navigation is declared once (`App\Support\Navigation`) and filtered by
+registered route and permission.
+Reason: Modules appear automatically as they are delivered; no placeholder links.
+
+## ADR-009 — UI Components
+
+Decision: Flux UI free edition plus small Blade components in
+`resources/views/components/ui` for gaps (tables, empty states, stats, dialogs).
+Reason: Flux Pro is not installed; avoid paid or extra dependencies.
+
+## ADR-010 — Mentorship Assignments
+
+Decision: One active mentor per mentee; mentorship rows are never deleted.
+Reassigning ends the current row (ended_by, end_reason) and creates a new one.
+Reason: Complete, auditable assignment history; simple access rule
+("active mentor of") for profiles, goals and report feedback.
+
+## ADR-011 — Account Lifecycle
+
+Decision: Admins provision accounts with a random password and a set-password
+email; users are deactivated, never deleted. Accounts with active mentorships
+cannot be deactivated or change role.
+Reason: Preserve historical data and avoid orphaned mentorships.
+
+## ADR-012 — Competency Assessments
+
+Decision: Assessments are append-only rows; the latest per skill is the
+current level. Only the active mentor can assess, with a required
+justification. Skills are archived rather than deleted once used.
+Reason: Traceable progression and explicit mentor assessment (no derived levels).
+
+## ADR-013 — Training Workflow Status
+
+Decision: A shared `WorkStatus` enum (assigned, in progress, pending review,
+changes requested, validated) is introduced now; Phase 03 only exposes
+Assigned → In progress. Submission and validation are added with the Review Center.
+Reason: One workflow for training and tasks; no partial validation path.
+
+## ADR-014 — Projects and Board
+
+Decision: Project roles are per project (lead mentor / member mentee). The
+Kanban uses Livewire's built-in `wire:sort`; the board only allows
+Assigned ↔ In progress, while review states are locked until reached through
+submissions and reviews.
+Reason: Keeps the validation rule ("mentor-validated only") enforced server-side
+and avoids a JS drag-and-drop dependency.
+
+## ADR-015 — Attachments
+
+Decision: Task attachments are stored on the private `local` disk and streamed
+through an authorized controller; type and size are whitelisted.
+Reason: Mentee work may be private; no public URLs.
+
+## ADR-016 — Review Workflow
+
+Decision: Tasks and training implement a `Reviewable` contract and share one
+submission/review model (polymorphic `submissions`, one `review` per
+submission). Decisions are final; corrections happen through a new submission.
+Reason: Single, auditable validation path; reviewer, decision, date and
+evidence are always recorded; only explicit mentor approval validates work.
+
+## ADR-017 — Project Evaluations
+
+Decision: Evaluations snapshot the template name and each criterion's name and
+weight into `project_evaluation_scores`; scores are integers 0–10 and weights
+whole percentages totalling 100, giving a final score out of 100. Evaluations
+open only when the project is Completed; publishing is final. Pedagogical
+closure (`projects.closed_at`) requires a published evaluation for every
+participating mentee and freezes membership and status.
+Reason: Preserve historical criteria and scores, keep the official score
+traceable (publisher, date), and make closure a meaningful checkpoint.
+
+## ADR-018 — Progress and Analytics
+
+Decision: Official progression is computed on read by `MenteeProgress`
+(no denormalised counters) from validated tasks/training, the latest
+assessment per skill and published evaluations. Charts use Chart.js through
+one Alpine component (`<x-ui.chart>`).
+Reason: A single source of truth that cannot drift from the validation
+records; acceptable cost at current scale (revisit with caching if needed).
+
+## ADR-019 — Super Administrator and System Settings
+
+Decision: `super_admin` is a separate role with technical permissions only;
+super admins are separate accounts (invited from System → Security or created
+with `system:create-super-admin`), never assigned by administrators. Platform
+settings live in one typed key/value store (`system_settings`, secrets
+encrypted with the app key, previous value kept for revert) applied in memory
+at boot; integration credentials live in `integration_settings`
+(`encrypted:array`). `.env` is never written. Roles and permissions stay
+defined in code (synchronized by the seeder) and are shown read-only.
+System routes require 2FA and a password confirmation younger than 15 minutes;
+Livewire actions re-check it.
+Reason: Separation of technical and organizational administration, a single
+configuration mechanism, no secret exposure, reproducible permissions.
+
+## ADR-020 — Feature Flags, Resources and Health
+
+Decision: Optional modules (Resource Center, Weekly reports, Learning paths)
+are enabled unless a `feature_flags` row disables them; enforcement is in
+routes, actions and navigation, and data is never deleted. Resource
+visibility uses rule rows per type (role, cohort); a type without rows does
+not restrict. Health checks report measured or Unknown states only and are
+persisted for history; scheduler liveness is a heartbeat command.
+Reason: Mandatory mentor validation cannot be bypassed by toggles; honest
+operational data.
+
+## ADR-021 — Workspace Shell, Search, Inbox and Notifications
+
+Decision: A single top bar (search, quick actions, calendar, inbox,
+notifications, resources, language, appearance, profile) sits beside the
+existing sidebar; on small screens secondary entries collapse into one menu.
+Global search is database-backed (`LIKE`, wildcards escaped, minimum 2
+characters, 5 results per category), every category scoped by the same
+permissions/policies as its page; pages and quick actions are matched by
+label. The "Inbox" is an operational queue computed from live workflow data
+(pending reviews, blockers, overdue work, evaluations to write, missing
+weekly report, unassigned mentees, health issues) — there is no messaging
+module. The calendar reads due dates from existing tables (tasks,
+milestones, projects, training assignments, goals, cohorts) and stores
+nothing. Notifications use Laravel's `notifications` table: in-app delivery
+is synchronous (after commit), e-mail is opt-in per type and queued through
+the configured mailer. Quick-action "create" links reuse existing modals via
+`?new=1`, honoured only when the user is authorized.
+Reason: Real functionality without new entities or a search engine; no
+duplicated data; authorization stays server-side.
+
+## ADR-022 — GitHub Integration
+
+Decision: A GitHub App (read-only permissions) authenticates with a JWT and
+per-installation tokens (cached encrypted, fixed API host, plain HTTP client —
+no SDK). Activity (commits, issues, pull requests, submitted reviews) is
+stored per linked repository row in `github_activities`, deduplicated by
+`(repository_id, type, GitHub id)` through upserts. Sources: signed webhooks
+(queued, delivery ids kept 14 days against replays), hourly reconciliation
+(`github:sync`, incremental with a 1-hour overlap, first run 90 days) and
+manual sync; every run is recorded in `github_sync_runs` with a sanitized
+error. Identities are mapped only through GitHub OAuth (verified numeric id),
+never by e-mail or self-declared login; attribution is resolved at read time,
+so linking later attributes past activity. GitHub milestones are not imported:
+platform milestones remain the single source.
+Reason: GitHub statistics are indicators; nothing in this module writes
+tasks, submissions, reviews, assessments or evaluations, so mentor validation
+cannot be bypassed, and the platform works with the integration disabled.

@@ -157,6 +157,12 @@ class User extends Authenticatable
         return $this->belongsToMany(Task::class, 'task_assignments')->withTimestamps();
     }
 
+    /** @return HasOne<GitHubAccount, $this> */
+    public function githubAccount(): HasOne
+    {
+        return $this->hasOne(GitHubAccount::class);
+    }
+
     /**
      * Project evaluations received as a mentee.
      *

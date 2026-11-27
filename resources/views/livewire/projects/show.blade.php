@@ -28,6 +28,9 @@
             <flux:radio value="list" icon="list-bullet" :label="__('List')" />
             <flux:radio value="milestones" icon="flag" :label="__('Milestones')" />
             <flux:radio value="evaluations" icon="clipboard-document-check" :label="__('Evaluations')" />
+            @if ($project->repositories->isNotEmpty())
+                <flux:radio value="activity" icon="code-bracket" :label="__('GitHub')" />
+            @endif
             @if ($canManage)
                 <flux:radio value="settings" icon="cog-6-tooth" :label="__('Settings')" />
             @endif
@@ -150,6 +153,8 @@
         @livewire(\App\Livewire\Projects\Milestones::class, ['project' => $project], key('milestones-'.$project->id))
     @elseif ($tab === 'evaluations')
         @livewire(\App\Livewire\Projects\Evaluations::class, ['project' => $project], key('evaluations-'.$project->id))
+    @elseif ($tab === 'activity' && $project->repositories->isNotEmpty())
+        @livewire(\App\Livewire\Projects\Activity::class, ['project' => $project], key('activity-'.$project->id))
     @elseif ($tab === 'settings')
         @livewire(\App\Livewire\Projects\Settings::class, ['project' => $project], key('settings-'.$project->id))
     @endif

@@ -9,8 +9,10 @@ use App\Actions\Projects\SaveProject;
 use App\Enums\ProjectRole;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
+use App\Jobs\SyncGitHubRepository;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\GitHub\GitHubClient;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -100,6 +102,21 @@ class Settings extends Component
         $this->dispatch('project-updated');
     }
 
+    public function syncRepository(int $id, GitHubClient $client): void
+    {
+        $this->authorize('manage', $this->project);
+        $repository = $this->project->repositories()->findOrFail($id);
+
+        if (! $client->enabled()) {
+            Flux::toast(__('The GitHub integration is not enabled.'), variant: 'danger');
+
+            return;
+        }
+
+        SyncGitHubRepository::dispatch($repository, 'manual');
+        Flux::toast(__('Synchronization of :name queued.', ['name' => $repository->full_name]), variant: 'success');
+    }
+
     public function removeRepository(int $id): void
     {
         $this->authorize('manage', $this->project);
@@ -117,6 +134,7 @@ class Settings extends Component
             'candidates' => User::active()->role($role->value)->whereNotIn('id', $memberIds)->orderBy('name')->get(['id', 'name']),
             'repositories' => $this->project->repositories()->orderBy('full_name')->get(),
             'statuses' => ProjectStatus::cases(),
+            'githubEnabled' => app(GitHubClient::class)->enabled(),
         ]);
     }
 }

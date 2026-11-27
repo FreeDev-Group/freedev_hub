@@ -66,7 +66,8 @@ class SettingsAndMailTest extends SystemTestCase
         $this->assertSame('FreeDev Academy', app(SystemSettings::class)->get('general.app_name'));
 
         $audit = AuditLog::where('action', 'settings.general_updated')->latest('id')->first();
-        $this->assertSame(['from' => 'FreeDev Academy', 'to' => 'Second name'], $audit->properties['changes']['general.app_name']);
+        // assertEquals: MySQL JSON columns do not preserve key order.
+        $this->assertEquals(['from' => 'FreeDev Academy', 'to' => 'Second name'], $audit->properties['changes']['general.app_name']);
     }
 
     public function test_settings_changes_signal_queue_workers_to_restart(): void

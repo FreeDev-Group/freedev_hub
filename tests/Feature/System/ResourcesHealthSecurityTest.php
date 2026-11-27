@@ -114,7 +114,7 @@ class ResourcesHealthSecurityTest extends SystemTestCase
         $this->assertStringNotContainsString('/var/www', $message);
 
         $entry = app(AuditLogger::class)->record('test.action', null, ['mail.password' => 'x', 'nested' => ['client_secret' => 'y'], 'host' => 'smtp.example.com']);
-        $this->assertSame(['mail.password' => '[redacted]', 'nested' => ['client_secret' => '[redacted]'], 'host' => 'smtp.example.com'], $entry->properties);
+        $this->assertEquals(['mail.password' => '[redacted]', 'nested' => ['client_secret' => '[redacted]'], 'host' => 'smtp.example.com'], $entry->properties);
     }
 
     public function test_maintenance_mode_blocks_everyone_but_super_admins(): void

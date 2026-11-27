@@ -170,7 +170,7 @@ class GitHubIntegrationTest extends TestCase
         $run = app(RepositorySynchronizer::class)->sync($repository, 'manual');
 
         $this->assertSame(SyncStatus::Succeeded, $run->status);
-        $this->assertSame(['commits' => 1, 'issues' => 1, 'pull_requests' => 1, 'reviews' => 1], $run->counts);
+        $this->assertEquals(['commits' => 1, 'issues' => 1, 'pull_requests' => 1, 'reviews' => 1], $run->counts);
         $repository->refresh();
         $this->assertSame([77, 999, 'main', true, SyncStatus::Succeeded], [$repository->installation_id, $repository->github_id, $repository->default_branch, $repository->is_private, $repository->sync_status]);
         $this->assertNotNull($repository->last_synced_at);

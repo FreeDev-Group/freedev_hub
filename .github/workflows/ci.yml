@@ -4,8 +4,15 @@ on:
   push:
     branches: [main, 'release/v1.0']
   pull_request:
-  # Manual runs; the deploy job only runs when dispatched from release/v1.0.
+  # Manual runs. On release/v1.0: `preflight` verifies the server only (works while deployment is
+  # disabled); `deploy` deploys when PRODUCTION_DEPLOY_ENABLED is true.
   workflow_dispatch:
+    inputs:
+      action:
+        description: Production action (release/v1.0 only)
+        type: choice
+        options: [preflight, deploy]
+        default: preflight
 
 permissions:
   contents: read
@@ -34,17 +41,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        database: [sqlite, mysql]
+        include:
+          - database: sqlite
+            image: ''   # no service container
+            health: ''
+          - database: mysql
+            image: 'mysql:8.4'
+            health: 'mysqladmin ping -ppassword'
+          # Production runs MariaDB 10.11 through Laravel's mysql connection.
+          - database: mariadb
+            image: 'mariadb:10.11'
+            health: 'healthcheck.sh --connect --innodb_initialized'
     services:
-      mysql:
-        image: mysql:8.4
+      database:
+        image: ${{ matrix.image }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: testing
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -ppassword"
-          --health-interval=10s --health-timeout=5s --health-retries=5
+          --health-cmd="${{ matrix.health }}"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -60,8 +77,8 @@ jobs:
       - name: Run tests (SQLite, in memory)
         if: matrix.database == 'sqlite'
         run: php artisan test
-      - name: Run tests (MySQL 8.4)
-        if: matrix.database == 'mysql'
+      - name: Run tests (${{ matrix.image }}, mysql connection)
+        if: matrix.database != 'sqlite'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -105,14 +122,16 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
 
   deploy:
-    name: Deploy to production
+    name: Production (${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }})
     needs: [pint, tests, frontend, audit]
-    # Production branch only (push or manual dispatch), never main or pull requests,
-    # and only once the server is verified (repository/environment variable).
+    # Production branch only, after every check passed; never main or pull requests.
+    # Deploys (push or dispatch "deploy") require PRODUCTION_DEPLOY_ENABLED=true;
+    # dispatch "preflight" only verifies the server and changes nothing in the live application.
     if: >-
-      github.ref == 'refs/heads/release/v1.0' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+      github.ref == 'refs/heads/release/v1.0' && (
+        (vars.PRODUCTION_DEPLOY_ENABLED == 'true' &&
+          (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))) ||
+        (github.event_name == 'workflow_dispatch' && inputs.action == 'preflight'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -124,6 +143,7 @@ jobs:
       cancel-in-progress: false
     env:
       DEPLOY_SHA: ${{ github.sha }}
+      DEPLOY_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'preflight' && 'preflight' || 'deploy' }}
       APP_ROOT: /var/www/freedev-hub
     steps:
       - name: Check out the tested commit
@@ -164,18 +184,23 @@ jobs:
       - name: Push the tested commit to the server repository
         run: git push --force "production:$APP_ROOT/repository" "$DEPLOY_SHA:refs/heads/release"
 
+      - name: Server preflight (read-only)
+        run: ssh -n production "bash <(git --git-dir=$APP_ROOT/repository show $DEPLOY_SHA:deploy/deploy.sh) --check"
+
       - name: Deploy release (backup, build, migrate, activate)
+        if: env.DEPLOY_MODE == 'deploy'
         # deploy.sh is read from the pushed commit itself; the session has no stdin (-n).
         run: ssh -n production "bash <(git --git-dir=$APP_ROOT/repository show $DEPLOY_SHA:deploy/deploy.sh) $DEPLOY_SHA"
 
       - name: Verify HTTPS health endpoint
+        if: env.DEPLOY_MODE == 'deploy'
         run: curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 -o /dev/null https://hub.freedev.dev/up
 
       - name: Deployment report
         if: always()
         run: |
           {
-            echo "### Production deployment: ${{ job.status }}"
+            echo "### Production $DEPLOY_MODE: ${{ job.status }}"
             echo ""
             echo "- Commit: \`$DEPLOY_SHA\`"
             echo "- Branch: \`${GITHUB_REF_NAME}\` (${{ github.event_name }} by ${{ github.actor }})"

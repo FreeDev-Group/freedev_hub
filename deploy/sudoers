@@ -1,0 +1,8 @@
+# FreeDev Hub — installed as /etc/sudoers.d/freedev-hub (mode 0440, validated with visudo -cf).
+# The deployment user may only query, start, stop and restart its own queue workers.
+# "\:" and "\*" are literal characters (no wildcard): other arguments or programs are refused.
+Cmnd_Alias FREEDEV_HUB_WORKERS = /usr/bin/supervisorctl status freedev-hub-worker\:\*, \
+                                 /usr/bin/supervisorctl start freedev-hub-worker\:\*, \
+                                 /usr/bin/supervisorctl stop freedev-hub-worker\:\*, \
+                                 /usr/bin/supervisorctl restart freedev-hub-worker\:\*
+freedev-deploy ALL=(root) NOPASSWD: FREEDEV_HUB_WORKERS

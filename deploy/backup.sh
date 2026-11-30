@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FreeDev Hub — MySQL + persistent storage backup.
+# FreeDev Hub — MariaDB/MySQL + persistent storage backup.
 #
 # Usage: backup.sh [daily|pre-deploy|manual]   (run as the deployment user, never root)
 # Output: $APP_ROOT/shared/backups/<type>/<timestamp>/{database.sql.gz,storage.tar.gz,SHA256SUMS}
@@ -17,6 +17,7 @@ umask 077
 APP_ROOT="${APP_ROOT:-/var/www/freedev-hub}"
 SHARED="$APP_ROOT/shared"
 TYPE="${1:-manual}"
+DB_NAME="${DB_NAME:-$(grep -E '^DB_DATABASE=' "$SHARED/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"')}"
 DB_NAME="${DB_NAME:-freedev_hub}"
 BACKUP_RETENTION_DAYS=14
 BACKUP_PREDEPLOY_KEEP=10
@@ -57,9 +58,12 @@ trap on_exit EXIT
 
 mkdir -p "$DEST"
 log "database $DB_NAME"
-dump_opts=(--defaults-extra-file="$MYCNF" --single-transaction --quick --routines --triggers --no-tablespaces --default-character-set=utf8mb4)
-mysqldump --help 2>/dev/null | grep -q -- '--set-gtid-purged' && dump_opts+=(--set-gtid-purged=OFF)
-mysqldump "${dump_opts[@]}" "$DB_NAME" | gzip -6 > "$DEST/database.sql.gz"
+# MariaDB 10.11: mariadb-dump (mysqldump fallback). No stored routines are used, so --routines
+# (which needs global privileges on MariaDB) is not required; triggers are included.
+DUMP_BIN="$(command -v mariadb-dump || command -v mysqldump)" || { echo "mariadb-dump not found" >&2; exit 2; }
+dump_opts=(--defaults-extra-file="$MYCNF" --single-transaction --quick --triggers --no-tablespaces --default-character-set=utf8mb4)
+"$DUMP_BIN" --help 2>/dev/null | grep -q -- '--set-gtid-purged' && dump_opts+=(--set-gtid-purged=OFF)
+"$DUMP_BIN" "${dump_opts[@]}" "$DB_NAME" | gzip -6 > "$DEST/database.sql.gz"
 gzip -t "$DEST/database.sql.gz"
 
 log "persistent storage (storage/app)"

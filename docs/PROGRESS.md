@@ -3,8 +3,8 @@
 
 ## Current Status
 
-Phase: 10 (production deployment and CI/CD prepared)
-Status: Not yet deployed — server provisioning, GitHub secrets and the first CI run on `release/v1.0` are pending (docs/AUDIT.md)
+Phase: 10 (production deployment adapted to the provisioned server)
+Status: Not yet deployed — remaining root steps (docs/DEPLOYMENT.md §3), first CI run on `release/v1.0` and preflight pending; deployment disabled
 
 ## Roadmap
 
@@ -465,6 +465,29 @@ an indicator and is never read by progression, reviews or evaluations.
   rollback → retention, lock contention, backup/verify/restore (storage),
   encrypted off-site copy and failure reporting. 204 tests pass.
 
+### Deployment adapted to the production server (2026-11-30)
+
+- Target: Debian 12, Nginx 1.22.1, PHP 8.4 (`/usr/bin/php8.4`, existing
+  `php8.4-fpm` socket), `composer-freedev`, Node 22, MariaDB 10.11 via the
+  `mysql` connection. PHP 8.4 is always called by full path; default `php`,
+  other pools, sites and crontabs are untouched.
+- `deploy.sh --check`: read-only preflight (PHP/extensions, Composer, Node,
+  permissions, `.env` values, MariaDB login, restricted sudo, local HTTPS);
+  CI runs it before every deploy and on demand (`Run workflow` → `preflight`,
+  available while `PRODUCTION_DEPLOY_ENABLED` is off).
+- Queue workers managed through `/etc/sudoers.d/freedev-hub` (`deploy/sudoers`):
+  only `status|start|stop|restart freedev-hub-worker:*`.
+- Nginx: `listen 443 ssl http2` (1.22 syntax), existing FPM socket; per-app
+  PHP limits in `public/.user.ini` instead of a dedicated pool.
+- Backups use `mariadb-dump`/`mariadb` (no `--routines`), DB name from `.env`.
+- `setup-server.sh` now verifies existing components, keeps `shared/.env` and
+  the database user, derives backup credentials from `.env`, warns on broad
+  DB grants, supports replacing an existing site file (`NGINX_SITE`).
+- CI: PHPUnit also on MariaDB 10.11.
+- Validated: `bash -n`, ShellCheck, actionlint, `visudo -cf`; local
+  simulation of deploy (worker start via restricted command), rollback,
+  preflight failure reporting and refusal of a non-8.4 PHP binary.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -500,11 +523,12 @@ an indicator and is never read by progression, reviews or evaluations.
 
 ## Next Action
 
-1. Push `main` and `release/v1.0`; confirm every CI job passes, in particular
-   `PHPUnit (mysql)` (deploy stays skipped while `PRODUCTION_DEPLOY_ENABLED` is unset).
-2. Provision the server and configure GitHub as in `docs/DEPLOYMENT.md` §3,
-   then enable deployment and run the first deploy.
-3. Test a MySQL restore on the server (§5.3) and configure off-site backups.
+1. Push `main` and `release/v1.0` (deployment stays disabled); confirm all CI
+   jobs pass, including `PHPUnit (mysql)` and `PHPUnit (mariadb)`.
+2. Run the remaining root steps (docs/DEPLOYMENT.md §3) and the preflight as
+   `freedev-deploy`; then Actions → Run workflow → `preflight`.
+3. Enable `PRODUCTION_DEPLOY_ENABLED`, deploy, create the super administrator,
+   verify System → Health and test a MariaDB restore (§6.3).
 4. Create and install the GitHub App, then verify webhooks, OAuth linking and a
    manual sync on a real repository.
 5. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.

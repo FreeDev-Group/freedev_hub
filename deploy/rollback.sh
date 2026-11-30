@@ -14,13 +14,15 @@ APP_ROOT="${APP_ROOT:-/var/www/freedev-hub}"
 APP_URL_HOST="${APP_URL_HOST:-hub.freedev.dev}"
 # Checked through local Nginx (bypasses DNS/Cloudflare).
 HEALTH_CHECK_URL="${HEALTH_CHECK_URL:-https://$APP_URL_HOST/up}"
-PHP_BIN="${PHP_BIN:-$(command -v php8.4 || command -v php)}"
+PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"   # always PHP 8.4, never the system default
+SUPERVISORCTL="${SUPERVISORCTL:-sudo -n /usr/bin/supervisorctl}"
 RELEASES="$APP_ROOT/releases"
 CURRENT="$(readlink -e "$APP_ROOT/current" 2>/dev/null || true)"
 
 log() { printf '[rollback] %s\n' "$*"; }
 fail() { log "ERROR: $*"; exit 1; }
 [[ "$(id -u)" -ne 0 ]] || fail "do not run as root"
+[[ -x "$PHP_BIN" ]] || fail "PHP 8.4 not found at $PHP_BIN"
 
 if [[ "${1:-}" == "--list" ]]; then
     for r in $(ls -1 "$RELEASES" | sort -r); do
@@ -48,6 +50,7 @@ cd "$TARGET"
 ln -sfn "$TARGET" "$APP_ROOT/current.next"
 mv -Tf "$APP_ROOT/current.next" "$APP_ROOT/current"
 "$PHP_BIN" artisan queue:restart --quiet
+$SUPERVISORCTL status 'freedev-hub-worker:*' >/dev/null 2>&1 || $SUPERVISORCTL start 'freedev-hub-worker:*' >/dev/null 2>&1 || log "WARNING: queue workers are not running"
 
 if curl -fsS -o /dev/null --max-time 10 --retry 5 --retry-delay 3 --resolve "$APP_URL_HOST:443:127.0.0.1" "$HEALTH_CHECK_URL"; then
     log "rolled back to $(basename "$TARGET"); health check OK"

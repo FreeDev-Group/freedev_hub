@@ -3,208 +3,252 @@
 | | |
 |---|---|
 | URL | https://hub.freedev.dev (`/up` = health endpoint) |
-| Server | 102.223.209.57 · Nginx · PHP 8.4-FPM · MySQL 8 · Supervisor · cron |
+| Server | 102.223.209.57 · Debian 12 |
+| Stack | Nginx 1.22.1 · PHP 8.4 (`/usr/bin/php8.4`, FPM `/run/php/php8.4-fpm.sock`) · MariaDB 10.11 (Laravel `mysql` connection) · Node.js 22 · Supervisor · cron |
+| Composer | `/usr/bin/php8.4 /usr/local/bin/composer-freedev` (always with PHP 8.4) |
 | Branches | `main` = development (CI only) · `release/v1.0` = production (CI + deploy) |
-| App root | `/var/www/freedev-hub` |
-| Deploy user | `freedev-deploy` (no sudo, key-only SSH) · web user `www-data` |
+| App root | `/var/www/freedev-hub` · env: `shared/.env` |
+| Users | `freedev-deploy` (deployments; no password; sudo limited to its queue workers) · `www-data` (PHP-FPM, workers, scheduler) |
+
+PHP 8.4 is always called by its full path. The system default `php`, other PHP-FPM pools, other Nginx sites
+and existing crontabs are never changed.
 
 ## 1. Architecture
 
 ```
 /var/www/freedev-hub/
-├── current -> releases/20261201093000-3f2a9c1b7d4e   # atomic symlink
+├── current -> releases/20261201093000-3f2a9c1b7d4e   # atomic symlink switch
 ├── repository/                                       # bare git repo; CI pushes the tested commit here
 ├── releases/<UTC timestamp>-<sha12>/                 # REVISION file = deployed commit
 └── shared/
-    ├── .env                 # 640 freedev-deploy:www-data — never in git
-    ├── .backup.my.cnf       # 600 — MySQL credentials for backups
+    ├── .env                 # 640 freedev-deploy:www-data — never in git, APP_KEY preserved
+    ├── .backup.my.cnf       # 600 — MariaDB client credentials for backups (from .env)
     ├── backup.conf          # 600 — retention / off-site settings
-    ├── storage/             # uploads, logs, sessions cache; ACLs for both users
+    ├── storage/             # uploads, logs, cache; ACLs for www-data and freedev-deploy
     └── backups/{daily,pre-deploy,manual}/<stamp>/   # 700
 ```
 
-- Each release symlinks `storage` and `.env` from `shared/`; uploads and settings survive every deployment.
-- Nginx uses `$realpath_root`, so the `current` switch is atomic and needs no PHP-FPM reload.
-- Queue workers (Supervisor, `www-data`) restart via `artisan queue:restart` and start from the new `current`.
-- Scheduler and daily backup: `/etc/cron.d/freedev-hub` (existing user crontabs are not touched).
-- PHP runs in a dedicated FPM pool `freedev-hub` (`/run/php/freedev-hub.sock`, 12 MB uploads, errors logged, not displayed).
+- Releases symlink `storage` and `.env` from `shared/`: uploads and settings survive every deployment.
+- Nginx uses `$realpath_root`, so switching `current` is atomic and needs no PHP-FPM reload.
+- Nginx 1.22: HTTP/2 is enabled with `listen 443 ssl http2` (the `http2 on;` directive requires 1.25.1+).
+- PHP limits for this app only (12 MB uploads, 26 MB POST, errors logged not displayed) come from
+  `public/.user.ini`, read by the shared `php8.4-fpm` pool per directory; no pool is modified.
+- Queue workers: Supervisor program `freedev-hub-worker` (2 × `www-data`). Deployments run `queue:restart`
+  and `sudo -n supervisorctl start freedev-hub-worker:*`; `/etc/sudoers.d/freedev-hub` allows only
+  `status|start|stop|restart freedev-hub-worker:*` (literal argument, no wildcard).
+- Scheduler (every minute, `www-data`) and daily backup (02:30, `freedev-deploy`): `/etc/cron.d/freedev-hub`.
 
 ## 2. Pipeline (`.github/workflows/ci.yml`)
 
-| Trigger | Pint · PHPUnit (SQLite + MySQL 8.4) · frontend build · audits | Deploy |
+| Trigger | Pint · PHPUnit (SQLite, MySQL 8.4, **MariaDB 10.11**) · frontend build · audits | Production job |
 |---|---|---|
 | Push / PR to `main`, any PR | ✔ | ✘ |
-| Push to `release/v1.0` | ✔ | ✔ if every check passes **and** `PRODUCTION_DEPLOY_ENABLED=true` |
-| Manual dispatch on `release/v1.0` | ✔ | ✔ (same conditions) |
+| Push to `release/v1.0` | ✔ | deploy, only if all checks pass **and** `PRODUCTION_DEPLOY_ENABLED=true` |
+| Run workflow on `release/v1.0`, action `preflight` | ✔ | read-only server verification (works while deployment is disabled) |
+| Run workflow on `release/v1.0`, action `deploy` | ✔ | deploy (same conditions as a push) |
 
-Deploy job (`environment: production`, concurrency group `production-deploy`, never cancelled):
+Production job (`environment: production`, concurrency `production-deploy`, never cancelled):
 
-1. Checks out the exact CI-tested commit (`github.sha`) and configures SSH with strict host key checking.
-2. `git push` of that commit to the server's bare `repository/` (no GitHub credentials needed on the server).
-3. Runs `deploy/deploy.sh <sha>` **from that commit**, which:
-   locks (`flock`) → extracts the release → links shared files → `composer install --no-dev` → `npm ci && npm run build` →
-   `artisan optimize` → maintenance mode → **pre-deploy backup** (MySQL + storage) → `migrate --force` →
-   reference seeders (`RolesAndPermissions`, `EvaluationTemplate`, `ResourceCategory`; never demo data) →
-   atomic symlink switch → `up` → `queue:restart` → local HTTPS health check → prunes old releases (`KEEP_RELEASES`, default 5; current and previous always kept).
-   If the health check fails, the code symlink is switched back to the previous release. **Migrations are never reversed automatically.**
-4. Verifies `https://hub.freedev.dev/up` from GitHub and writes a deployment summary.
+1. Checks out the exact CI-tested commit and configures SSH with `StrictHostKeyChecking yes` and the pinned
+   `PRODUCTION_SSH_KNOWN_HOSTS`.
+2. Pushes the commit to the server's bare `repository/` (no GitHub credentials on the server).
+3. **Preflight** — `deploy.sh --check` from that commit: PHP 8.4 + extensions, Composer, Node, writable
+   directories, `.env` values (`APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=mysql`,
+   database sessions/queue/cache, permissions), MariaDB login, restricted sudo, local HTTPS. Any failure stops the job.
+4. **Deploy** — `deploy.sh <sha>`: lock (`flock`) → extract release → link shared files →
+   `php8.4 composer-freedev install --no-dev` → `npm ci && npm run build` → `artisan optimize` →
+   maintenance mode → pre-deploy backup → `migrate --force` → reference seeders only
+   (`RolesAndPermissions`, `EvaluationTemplate`, `ResourceCategory`) → atomic switch → `up` →
+   queue workers → local health check → prune releases (`KEEP_RELEASES=5`; current and previous always kept).
+   A failed health check switches the code back to the previous release. **Migrations are never reversed automatically.**
+5. Verifies `https://hub.freedev.dev/up` from GitHub and writes a summary.
 
-## 3. Initial server provisioning
+## 3. Remaining server preparation (root)
 
-### 3.1 Inspect first (changes nothing)
+The server already has PHP 8.4, Composer, Node 22, MariaDB with `freedev_hub`, Supervisor, the deploy user,
+`shared/.env`, DNS and the GitHub secrets. The script below **verifies** these and completes the rest; it is
+idempotent and never overwrites `shared/.env`, `APP_KEY`, the database or its user.
 
-```bash
-ssh <admin>@102.223.209.57
-git clone https://github.com/FreeDev-Group/freedev_hub.git ~/freedev-hub-setup   # or scp the deploy/ folder and .env.production.example
-cd ~/freedev-hub-setup && git checkout release/v1.0
-sudo bash deploy/setup-server.sh --check
-```
-
-Review the inventory: PHP versions, existing Nginx `server_name`s, ports, Supervisor programs, MySQL/MariaDB.
-If `php8.4` is not available from APT, add a PHP repository deliberately (e.g. `ppa:ondrej/php`) — the script will not do it.
-
-### 3.2 DNS (Cloudflare)
-
-1. `A  hub  102.223.209.57` — **DNS only (grey cloud)** while the certificate is first issued.
-2. Optional afterwards: enable the proxy (orange) with SSL/TLS mode **Full (strict)**; then uncomment the Cloudflare
-   `set_real_ip_from` block in `deploy/nginx.conf` with the current ranges from https://www.cloudflare.com/ips/.
-   Renewals use HTTP-01 on port 80 (`/.well-known/acme-challenge/` is served before the HTTPS redirect).
-
-### 3.3 Deployment SSH key (on your workstation, not the server)
+### 3.1 Get the scripts and inspect (changes nothing)
 
 ```bash
-ssh-keygen -t ed25519 -N '' -C 'github-actions@freedev-hub' -f freedev_hub_deploy
+git clone --branch release/v1.0 https://github.com/FreeDev-Group/freedev_hub.git /root/freedev-hub-setup
+cd /root/freedev-hub-setup
+bash deploy/setup-server.sh --check
 ```
 
-The public key goes to the server (`DEPLOY_PUBKEY`), the private key to the GitHub secret `PRODUCTION_SSH_KEY`.
-Delete the local private key file once stored in GitHub.
+Check the output: `PHP 8.4`, FPM socket present, Composer found, the sites already serving `hub.freedev.dev`,
+the certificate, and `shared/.env` ownership.
 
-### 3.4 Provision (root, idempotent)
+### 3.2 Complete the setup
 
 ```bash
-sudo DEPLOY_PUBKEY="$(cat freedev_hub_deploy.pub)" LETSENCRYPT_EMAIL=<ops e-mail> \
-     bash deploy/setup-server.sh
+cd /root/freedev-hub-setup
+# DEPLOY_PUBKEY: public half of PRODUCTION_SSH_KEY, if not yet in ~freedev-deploy/.ssh/authorized_keys.
+# LETSENCRYPT_EMAIL: only needed if no certificate exists yet.
+# NGINX_SITE: name of an existing site file for hub.freedev.dev to replace (a dated backup is kept).
+DEPLOY_PUBKEY="ssh-ed25519 AAAA... github-actions@freedev-hub" \
+LETSENCRYPT_EMAIL=<ops e-mail> \
+bash deploy/setup-server.sh
 ```
 
-It installs only missing packages (never upgrades), then: creates `freedev-deploy` (locked password, key restricted
-with `restrict`), the directory layout with ACLs, the bare repository, the MySQL database `freedev_hub` and user
-`freedev_hub@localhost` (database-scoped privileges only, random password), `shared/.env` from
-`.env.production.example` with a new `APP_KEY` and the DB password (**only if `.env` does not exist**), the backup
-credentials, the PHP-FPM pool, the Let's Encrypt certificate (webroot), the Nginx vhost (tested with `nginx -t`,
-graceful reload, previous config restored on failure), `/etc/cron.d/freedev-hub` and the Supervisor program.
-It aborts if another vhost already serves `hub.freedev.dev`. It never changes the firewall: allow 22/80/443 if one is active.
+It performs, in order (equivalent manual commands in §3.4):
 
-Then review `shared/.env` (`APP_URL`, `MAIL_*`):
+1. Verifies PHP 8.4 CLI/FPM, `composer-freedev`, Node ≥ 20, MariaDB client; installs only missing packages
+   (`acl`, `rsync`, `gnupg`, `certbot`, PHP 8.4 extensions…), never upgrades.
+2. Deploy user: locked password, key added with `restrict`; installs `/etc/sudoers.d/freedev-hub` after `visudo -cf`.
+3. Layout, ownership and ACLs; initialises the bare `repository/`.
+4. Sets `.env` to `640 freedev-deploy:www-data`, requires an existing `APP_KEY`, writes `.backup.my.cnf` from the
+   `.env` database values, tests the MariaDB login and warns if the user has global/grant privileges.
+5. Certificate (webroot) if missing; installs `deploy/nginx.conf`, runs `nginx -t`, reloads gracefully,
+   restores the previous file on failure. Aborts if another site already serves the domain (use `NGINX_SITE`).
+6. Installs `/etc/cron.d/freedev-hub` and the Supervisor program (workers start with the first deployment).
+
+Then run the preflight as the deploy user (must end with `preflight passed`, except the HTTPS line which
+reports *info* until the first release exists):
 
 ```bash
-sudo -u freedev-deploy nano /var/www/freedev-hub/shared/.env
+sudo -u freedev-deploy bash -s -- --check < deploy/deploy.sh
 ```
 
-**Migrating an existing install:** copy its existing `APP_KEY` into `shared/.env` — never generate a new one
-(stored secrets and 2FA data are encrypted with it). The database starts empty; existing SQLite data is not migrated.
+### 3.3 Restrict the database user (if the script warned)
 
-### 3.5 GitHub configuration
+```bash
+mariadb -e "SHOW GRANTS FOR 'freedev_hub'@'localhost'"
+mariadb -e "REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'freedev_hub'@'localhost';
+  GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, CREATE TEMPORARY TABLES,
+        LOCK TABLES, TRIGGER, SHOW VIEW, CREATE VIEW, EXECUTE ON freedev_hub.* TO 'freedev_hub'@'localhost';"
+```
 
-Settings → Environments → **production**:
+Use the user/host that matches `DB_USERNAME`/`DB_HOST` in `shared/.env`.
 
-| Secret | Value |
-|---|---|
-| `PRODUCTION_SSH_HOST` | `102.223.209.57` |
-| `PRODUCTION_SSH_USER` | `freedev-deploy` |
-| `PRODUCTION_SSH_KEY` | content of `freedev_hub_deploy` (private key) |
-| `PRODUCTION_SSH_KNOWN_HOSTS` | output of `ssh-keyscan -t ed25519 102.223.209.57`, **verified** against `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server |
+### 3.4 Manual equivalent (if you prefer not to run the script)
 
-- Environment → Deployment branches: **Selected branches → `release/v1.0`**; optionally required reviewers.
-- Settings → Variables → Actions: `PRODUCTION_DEPLOY_ENABLED` = `false` until §3.6 is done, then `true`.
-- Settings → Branches → rule for `release/v1.0`: require a pull request, require status checks
-  (`Laravel Pint`, `PHPUnit (sqlite)`, `PHPUnit (mysql)`, `Frontend build`, `Dependency audit`), block force pushes and deletion,
-  restrict who can push.
+```bash
+R=/root/freedev-hub-setup; A=/var/www/freedev-hub
+passwd -l freedev-deploy
+echo "restrict ssh-ed25519 AAAA... github-actions@freedev-hub" >> ~freedev-deploy/.ssh/authorized_keys
+visudo -cf $R/deploy/sudoers && install -m 440 -o root -g root $R/deploy/sudoers /etc/sudoers.d/freedev-hub
+apt-get install -y --no-install-recommends acl rsync gnupg certbot
+install -d -o freedev-deploy -g www-data -m 2750 $A $A/releases $A/shared
+install -d -o freedev-deploy -g freedev-deploy -m 700 $A/shared/backups
+for d in app/private app/public framework/cache/data framework/sessions framework/views logs; do
+  install -d -o freedev-deploy -g www-data -m 2770 $A/shared/storage/$d; done
+setfacl -R -m u:www-data:rwX,u:freedev-deploy:rwX $A/shared/storage
+setfacl -R -d -m u:www-data:rwX,u:freedev-deploy:rwX,g::rwX,o::- $A/shared/storage
+[ -d $A/repository ] || sudo -u freedev-deploy git init --bare $A/repository
+chown freedev-deploy:www-data $A/shared/.env && chmod 640 $A/shared/.env
+# Backup credentials (values from shared/.env):
+install -m 600 -o freedev-deploy -g freedev-deploy /dev/null $A/shared/.backup.my.cnf
+printf '[client]\nuser="freedev_hub"\npassword="<DB_PASSWORD>"\nhost="127.0.0.1"\nport=3306\n' > $A/shared/.backup.my.cnf
+# TLS (only if /etc/letsencrypt/live/hub.freedev.dev is missing; needs port 80 reachable):
+mkdir -p /var/www/letsencrypt
+certbot certonly --webroot -w /var/www/letsencrypt -d hub.freedev.dev --email <ops e-mail> \
+  --agree-tos --non-interactive --deploy-hook "systemctl reload nginx"
+install -m 644 $R/deploy/nginx.conf /etc/nginx/sites-available/freedev-hub
+ln -sfn /etc/nginx/sites-available/freedev-hub /etc/nginx/sites-enabled/freedev-hub
+nginx -t && systemctl reload nginx
+install -m 644 $R/deploy/crontab /etc/cron.d/freedev-hub
+install -m 644 $R/deploy/supervisor-worker.conf /etc/supervisor/conf.d/freedev-hub-worker.conf
+supervisorctl reread && supervisorctl update freedev-hub-worker
+```
 
-### 3.6 First deployment and verification
+For the first certificate behind Cloudflare, keep the record **DNS only** (grey cloud) or make sure
+`http://hub.freedev.dev/.well-known/acme-challenge/` reaches the server; afterwards use SSL mode **Full (strict)**.
 
-1. Merge `main` into `release/v1.0` (PR) with `PRODUCTION_DEPLOY_ENABLED=false`; confirm all CI jobs pass, including **PHPUnit (mysql)**.
-2. Set `PRODUCTION_DEPLOY_ENABLED=true`, then Actions → CI → **Run workflow** on `release/v1.0`.
-3. Start the queue workers (they need `current`): `sudo bash deploy/setup-server.sh` (re-run is safe).
-4. Create the first super administrator (no accounts are seeded in production; password prompted, 2FA required at first access):
+## 4. GitHub configuration and go-live
+
+Environment **production** (secrets already configured: `PRODUCTION_SSH_HOST`, `PRODUCTION_SSH_USER=freedev-deploy`,
+`PRODUCTION_SSH_KEY`, `PRODUCTION_SSH_KNOWN_HOSTS`). Check that `PRODUCTION_SSH_KNOWN_HOSTS` matches the server key:
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server vs. `ssh-keygen -lf <(echo "$KNOWN_HOSTS")` locally.
+
+1. Environment → Deployment branches: **selected branches → `release/v1.0`**; optionally required reviewers.
+2. Variables → `PRODUCTION_DEPLOY_ENABLED=false` (absent = disabled).
+3. Branch protection for `release/v1.0`: pull request required; required checks `Laravel Pint`, `PHPUnit (sqlite)`,
+   `PHPUnit (mysql)`, `PHPUnit (mariadb)`, `Frontend build`, `Dependency audit`; no force push or deletion; restricted push.
+4. Push `release/v1.0`; wait for all checks (deployment is skipped while disabled).
+5. Actions → CI → **Run workflow** on `release/v1.0`, action **preflight** → must pass.
+6. Set `PRODUCTION_DEPLOY_ENABLED=true`, then **Run workflow**, action **deploy** (or push to `release/v1.0`).
+7. Create the first super administrator (no accounts are seeded; password prompted; 2FA at first access):
    ```bash
    sudo -u freedev-deploy -i
-   cd /var/www/freedev-hub/current && php8.4 artisan system:create-super-admin <email> --name="<name>"
+   cd /var/www/freedev-hub/current && /usr/bin/php8.4 artisan system:create-super-admin <email> --name="<name>"
    ```
-   Then create organizational administrators from the UI.
-5. Verify: `curl -I https://hub.freedev.dev` (HTTP→HTTPS 301, HSTS), log in, System → Health (database, queue, scheduler, backup),
-   `sudo supervisorctl status 'freedev-hub-worker:*'`, `bash /var/www/freedev-hub/current/deploy/backup.sh manual`.
+8. Verify: `curl -I http://hub.freedev.dev` (301 → HTTPS), `curl -I https://hub.freedev.dev` (HSTS, HTTP/2),
+   login, System → Health (database, queue, scheduler, backup), `sudo supervisorctl status 'freedev-hub-worker:*'`.
 
-## 4. Operations
-
-```bash
-sudo -u freedev-deploy -i                     # all commands below as the deploy user
-cd /var/www/freedev-hub
-
-# Manual deploy of a commit already pushed to repository/ (normally done by CI)
-bash <(git --git-dir=repository show <sha>:deploy/deploy.sh) <sha>
-
-# Rollback (code only)
-bash current/deploy/rollback.sh --list
-bash current/deploy/rollback.sh               # previous release
-bash current/deploy/rollback.sh 20261201093000-3f2a9c1b7d4e
-
-# Logs
-tail -f shared/storage/logs/laravel-$(date +%F).log shared/storage/logs/worker.log
-```
-
-Rollback rebuilds the target's caches from the current `.env`, switches `current`, restarts workers and checks health.
-It does **not** reverse migrations. If the older code is incompatible with the new schema, restore the
-pre-deploy backup taken by that deployment (§5.3) — this also discards data written since.
-
-## 5. Backup & recovery
-
-### 5.1 What, when, where
-
-| Backup | When | Retention (`shared/backup.conf`) |
-|---|---|---|
-| `daily` | 02:30 via `/etc/cron.d/freedev-hub` | `BACKUP_RETENTION_DAYS=14` |
-| `pre-deploy` | every deployment, in maintenance mode, before migrations | `BACKUP_PREDEPLOY_KEEP=10` |
-| `manual` | `backup.sh manual` | `BACKUP_RETENTION_DAYS` |
-
-Each backup holds `database.sql.gz` (`mysqldump --single-transaction`, routines, triggers), `storage.tar.gz`
-(`storage/app`: uploads, evidence, attachments) and `SHA256SUMS`. Status is written to
-`shared/storage/app/backup-status.json` and shown in **System → Health** (warning after 26 h, failing on error).
-Log: `shared/backups/backup.log`.
-
-### 5.2 Off-site copies
-
-In `shared/backup.conf`:
-
-```bash
-BACKUP_OFFSITE_TARGET=backup@backup-host:/srv/backups/freedev-hub   # rsync over SSH, strict host keys
-BACKUP_GPG_RECIPIENT=ops@freedev.dev                                # encrypt before upload (recommended)
-```
-
-As `freedev-deploy`: create an SSH key for the backup host, add the host to `~/.ssh/known_hosts`, and
-`gpg --import` the recipient's **public** key. Keep the private key off the server.
-Off-site retention is managed on the backup host.
-
-### 5.3 Restore (tested procedure)
+## 5. Operations (as `freedev-deploy`)
 
 ```bash
 sudo -u freedev-deploy -i && cd /var/www/freedev-hub
-B=shared/backups/pre-deploy/<stamp>          # or daily/<stamp>; decrypt off-site copies with gpg --decrypt first
-(cd $B && sha256sum -c SHA256SUMS)           # 1. verify integrity
-bash current/deploy/backup.sh manual         # 2. safety copy of the current state
-php8.4 current/artisan down                  # 3. maintenance mode
-php8.4 current/artisan db:wipe --force       # 4. drop all tables (incl. ones added by later migrations)
-gunzip -c $B/database.sql.gz | mysql --defaults-extra-file=shared/.backup.my.cnf freedev_hub
-tar -C shared/storage -xzf $B/storage.tar.gz # 5. restore uploads (overwrites storage/app files)
-bash current/deploy/rollback.sh <release matching the backup>   # 6. only if the schema predates the current code
-php8.4 current/artisan up && php8.4 current/artisan queue:restart
+bash <(git --git-dir=repository show <sha>:deploy/deploy.sh) --check      # preflight
+bash <(git --git-dir=repository show <sha>:deploy/deploy.sh) <sha>        # manual deploy of a pushed commit
+bash current/deploy/rollback.sh --list                                    # releases (* = active)
+bash current/deploy/rollback.sh [<release-id>]                            # default: previous release
+sudo -n /usr/bin/supervisorctl status 'freedev-hub-worker:*'
+tail -f shared/storage/logs/laravel-$(date +%F).log shared/storage/logs/worker.log
 ```
 
-Test the restore on a staging database at least quarterly (`mysql -e 'CREATE DATABASE freedev_hub_restore_test'`
-as root, import, `SELECT COUNT(*) FROM users`, drop it).
+Rollback rebuilds the target's caches from the current `.env`, switches `current`, restarts workers and checks
+health. It does **not** reverse migrations; if the older code cannot use the newer schema, restore that
+deployment's pre-deploy backup (§6.3).
 
-## 6. Security notes
+## 6. Backup & recovery
 
-- No credentials in the repository, scripts or logs: `.env`, `.backup.my.cnf` and `backup.conf` exist only on the server; GitHub secrets are masked.
-- `freedev-deploy` has no sudo and no password; its key is `restrict`ed (no forwarding/PTY). The MySQL user has privileges on `freedev_hub` only.
-- `APP_DEBUG=false`, `LOG_LEVEL=warning`, daily logs (14 days), `display_errors` off, encrypted secure session cookies, HSTS and security headers.
-- `deploy.sh` refuses to run as root, without `APP_KEY`, or on a commit absent from the server repository.
+### 6.1 Schedule and retention (`shared/backup.conf`)
+
+| Backup | When | Retention |
+|---|---|---|
+| `daily` | 02:30, `/etc/cron.d/freedev-hub` | `BACKUP_RETENTION_DAYS=14` |
+| `pre-deploy` | every deployment, in maintenance mode, before migrations | `BACKUP_PREDEPLOY_KEEP=10` |
+| `manual` | `bash current/deploy/backup.sh manual` | `BACKUP_RETENTION_DAYS` |
+
+Each backup: `database.sql.gz` (`mariadb-dump --single-transaction --quick --triggers --no-tablespaces`,
+utf8mb4), `storage.tar.gz` (`storage/app`: uploads, evidence, attachments), `SHA256SUMS`. Status is written to
+`shared/storage/app/backup-status.json` and shown in System → Health (warning after 26 h, failing on error).
+Log: `shared/backups/backup.log`.
+
+### 6.2 Off-site copies (optional, recommended)
+
+```bash
+BACKUP_OFFSITE_TARGET=backup@backup-host:/srv/backups/freedev-hub   # rsync over SSH, strict host keys
+BACKUP_GPG_RECIPIENT=ops@freedev.dev                                # encrypt before upload
+```
+
+As `freedev-deploy`: create an SSH key for the backup host, add the host to `~/.ssh/known_hosts`,
+`gpg --import` the recipient's **public** key (private key kept off the server).
+
+### 6.3 Restore (MariaDB)
+
+```bash
+sudo -u freedev-deploy -i && cd /var/www/freedev-hub
+B=shared/backups/pre-deploy/<stamp>              # or daily/<stamp>; off-site copies: gpg --decrypt first
+(cd $B && sha256sum -c SHA256SUMS)               # 1. integrity
+bash current/deploy/backup.sh manual             # 2. safety copy of the current state
+/usr/bin/php8.4 current/artisan down             # 3. maintenance mode
+/usr/bin/php8.4 current/artisan db:wipe --force  # 4. drop all tables (incl. ones added by later migrations)
+gunzip -c $B/database.sql.gz | mariadb --defaults-extra-file=shared/.backup.my.cnf freedev_hub
+tar -C shared/storage -xzf $B/storage.tar.gz     # 5. uploads
+bash current/deploy/rollback.sh <release-id>     # 6. only if the backup predates the current schema
+/usr/bin/php8.4 current/artisan up && /usr/bin/php8.4 current/artisan queue:restart
+```
+
+Restore test without touching production (root, quarterly):
+
+```bash
+mariadb -e "CREATE DATABASE freedev_hub_restore_test"
+gunzip -c /var/www/freedev-hub/shared/backups/daily/<stamp>/database.sql.gz | mariadb freedev_hub_restore_test
+mariadb -e "SELECT COUNT(*) FROM freedev_hub_restore_test.users; SELECT COUNT(*) FROM freedev_hub_restore_test.migrations"
+mariadb -e "DROP DATABASE freedev_hub_restore_test"
+```
+
+## 7. Security notes
+
+- No credentials in the repository, scripts or logs: `.env`, `.backup.my.cnf` and `backup.conf` exist only on the
+  server; GitHub secrets are masked; SSH uses a pinned host key (`StrictHostKeyChecking yes`).
+- `freedev-deploy`: key-only (`restrict`: no forwarding/PTY), no password, sudo limited to its own Supervisor
+  group. The database user is limited to `freedev_hub.*`.
+- `deploy.sh` refuses to run as root, without PHP 8.4 at `/usr/bin/php8.4`, without `APP_KEY`, or on a commit
+  absent from the server repository; it never generates an `APP_KEY` or edits `shared/.env`.
+- `APP_DEBUG=false`, `LOG_LEVEL=warning`, daily logs (14 days), `display_errors` off, encrypted secure session
+  cookies, HSTS and security headers; `.user.ini` and other dotfiles are not served.

@@ -3,8 +3,8 @@
 
 ## Current Status
 
-Phase: 09 (GitHub integration) + CI + second production-readiness audit
-Status: Not production-ready — 3 blockers in docs/AUDIT.md (backups, MySQL CI run, live GitHub check)
+Phase: 10 (production deployment and CI/CD prepared)
+Status: Not yet deployed — server provisioning, GitHub secrets and the first CI run on `release/v1.0` are pending (docs/AUDIT.md)
 
 ## Roadmap
 
@@ -17,7 +17,7 @@ Status: Not production-ready — 3 blockers in docs/AUDIT.md (backups, MySQL CI 
 - [x] Phase 07 — Progress Cards & Dashboards
 - [x] Phase 08 — Super Administrator & System Administration
 - [x] Phase 09 — GitHub Integration (verified with HTTP fakes; live check pending)
-- [ ] Phase 10 — Production Readiness (CI, deployment templates and audit done; blockers open)
+- [ ] Phase 10 — Production Readiness (CI/CD, deployment and backups implemented; server provisioning and live verification pending)
 
 ## Completed Work
 
@@ -439,6 +439,32 @@ an indicator and is never read by progression, reviews or evaluations.
 - `deploy/` templates (Nginx + security headers, Supervisor worker, crontab,
   deploy script) and `.env.production.example`.
 
+### Production deployment & CI/CD (2026-11-30)
+
+- Production branch `release/v1.0`; `docs/DEPLOYMENT.md` documents provisioning,
+  DNS/SSL, MySQL, SSH keys, GitHub environment/secrets, operations and recovery.
+- CI (`ci.yml`) also runs on `release/v1.0` and manual dispatch; a `deploy` job
+  (environment `production`, concurrency `production-deploy`, gated by
+  `PRODUCTION_DEPLOY_ENABLED`) pushes the tested commit over SSH (strict host
+  keys) and verifies `https://hub.freedev.dev/up`. Superseded runs are no
+  longer cancelled on the production branch.
+- `deploy/deploy.sh`: release directories + atomic `current` symlink, `flock`
+  lock, pre-deploy backup in maintenance mode, migrations, reference seeders
+  only, local health check with automatic code switch-back, release retention.
+- `deploy/rollback.sh` (code only, `--list`), `deploy/backup.sh` (mysqldump +
+  `storage/app`, checksums, retention, optional GPG + rsync off-site),
+  `deploy/setup-server.sh` (idempotent, `--check` inventory, dedicated
+  PHP-FPM pool, Let's Encrypt webroot, `/etc/cron.d/freedev-hub`).
+- System → Health reads the backup status written by `backup.sh`; the
+  version falls back to the deployed commit (`REVISION`).
+- Fixed: calendar ranges dropped records due on the range's last day on
+  SQLite (date casts stored as `Y-m-d 00:00:00`); the calendar test failed on
+  the last day of each month.
+- Verified locally: scripts pass `bash -n`/ShellCheck, workflow passes
+  actionlint; simulated deploy → redeploy → failed-health switch-back →
+  rollback → retention, lock contention, backup/verify/restore (storage),
+  encrypted off-site copy and failure reporting. 204 tests pass.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -474,9 +500,11 @@ an indicator and is never read by progression, reviews or evaluations.
 
 ## Next Action
 
-1. Push to GitHub and confirm all CI jobs pass, in particular `PHPUnit (mysql)`.
-2. Configure backups (database + `storage/app/private`).
-3. Create and install the GitHub App, then verify webhooks, OAuth linking and a
+1. Push `main` and `release/v1.0`; confirm every CI job passes, in particular
+   `PHPUnit (mysql)` (deploy stays skipped while `PRODUCTION_DEPLOY_ENABLED` is unset).
+2. Provision the server and configure GitHub as in `docs/DEPLOYMENT.md` §3,
+   then enable deployment and run the first deploy.
+3. Test a MySQL restore on the server (§5.3) and configure off-site backups.
+4. Create and install the GitHub App, then verify webhooks, OAuth linking and a
    manual sync on a real repository.
-4. Phase 10: browser/responsive pass on Phases 06–09 pages, CSP, French
-   validation messages.
+5. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.

@@ -78,7 +78,8 @@ class CalendarEvents
     public function between(User $user, CarbonImmutable $from, CarbonImmutable $to, ?array $only = null): Collection
     {
         $types = array_values(array_intersect($this->availableTypes($user), $only ?? array_keys(self::types())));
-        $range = [$from->toDateString(), $to->toDateString()];
+        // Full-day bounds: SQLite stores date casts as "Y-m-d 00:00:00", which a plain end date would exclude.
+        $range = [$from->startOfDay()->toDateTimeString(), $to->endOfDay()->toDateTimeString()];
         $events = collect();
 
         if (in_array('task', $types, true)) {

@@ -78,11 +78,10 @@ the queue. Requires a running queue worker and scheduler.
 
 ## Deployment
 
-Examples in [`deploy/`](deploy) (Nginx with security headers, Supervisor queue
-worker, scheduler crontab, deployment script) and
-[`.env.production.example`](.env.production.example). Production needs PHP 8.4
-with `pdo_mysql` and `intl`, MySQL 8, a queue worker, the scheduler cron, and
-`SESSION_DRIVER=database`.
+Production (https://hub.freedev.dev) is deployed by GitHub Actions from the
+`release/v1.0` branch after every CI check passes: release directories with an
+atomic `current` symlink, pre-deployment backups, rollback and retention.
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and [`deploy/`](deploy).
 
 ## Documentation
 
@@ -90,3 +89,4 @@ with `pdo_mysql` and `intl`, MySQL 8, a queue worker, the scheduler cron, and
 - [`docs/PROGRESS.md`](docs/PROGRESS.md) — delivered phases and known issues.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — architecture decision records.
 - [`docs/AUDIT.md`](docs/AUDIT.md) — production-readiness audit and blockers.
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — server provisioning, CI/CD, backups, rollback.

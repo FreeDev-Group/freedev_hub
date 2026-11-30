@@ -105,6 +105,31 @@ class ResourcesHealthSecurityTest extends SystemTestCase
         Livewire::actingAs($this->root)->test(Health::class)->call('run')->assertSee('Database');
     }
 
+    public function test_backup_check_reads_the_status_file_written_by_the_backup_script(): void
+    {
+        $path = sys_get_temp_dir().'/freedev-backup-status-'.uniqid().'.json';
+        config(['system.backup_status_path' => $path]);
+        $backup = fn () => app(HealthMonitor::class)->run()['backup']['status'];
+
+        try {
+            $this->assertSame(HealthStatus::Unknown, $backup());
+
+            file_put_contents($path, json_encode(['status' => 'ok', 'finished_at' => now()->subHour()->toIso8601String(), 'type' => 'daily']));
+            $this->assertSame(HealthStatus::Ok, $backup());
+
+            $this->travel(2)->days();
+            $this->assertSame(HealthStatus::Warning, $backup());
+
+            file_put_contents($path, json_encode(['status' => 'failed', 'finished_at' => now()->toIso8601String()]));
+            $this->assertSame(HealthStatus::Failing, $backup());
+
+            file_put_contents($path, 'not json');
+            $this->assertSame(HealthStatus::Unknown, $backup());
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_error_summaries_and_audit_records_are_sanitized(): void
     {
         $message = HealthMonitor::sanitize('SQLSTATE[HY000] Access denied for user \'admin\'@\'db\' password=hunter22 at /var/www/app/Foo.php for ada@example.com {"exception":"..."}');

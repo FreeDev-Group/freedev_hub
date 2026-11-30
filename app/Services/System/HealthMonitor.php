@@ -199,11 +199,44 @@ class HealthMonitor
 
     protected function backup(): array
     {
+        $path = (string) config('system.backup_status_path');
+
+        if ($path !== '' && is_file($path)) {
+            return $this->backupFromStatusFile($path);
+        }
+
         if (! class_exists(BackupServiceProvider::class)) {
             return $this->result(HealthStatus::Unknown, __('No backup tool is installed. Configure backups on the server.'));
         }
 
         return $this->result(HealthStatus::Unknown, __('Backup tool detected; status reporting is not configured.'));
+    }
+
+    /**
+     * Reads the status written by deploy/backup.sh: {"status": "ok|failed", "finished_at": ISO-8601, "type": "..."}.
+     */
+    private function backupFromStatusFile(string $path): array
+    {
+        $data = json_decode((string) file_get_contents($path), true);
+        $finishedAt = is_array($data) && is_string($data['finished_at'] ?? null)
+            ? rescue(fn () => Carbon::parse($data['finished_at']), null, false)
+            : null;
+
+        if ($finishedAt === null || ! in_array($data['status'] ?? null, ['ok', 'failed'], true)) {
+            return $this->result(HealthStatus::Unknown, __('The backup status file is unreadable.'));
+        }
+
+        $meta = ['finished_at' => $finishedAt->toIso8601String(), 'type' => (string) ($data['type'] ?? '')];
+
+        if ($data['status'] === 'failed') {
+            return $this->result(HealthStatus::Failing, __('The last backup failed (:date).', ['date' => $finishedAt->diffForHumans()]), $meta);
+        }
+
+        if ($finishedAt->lt(now()->subHours((int) config('system.backup_max_age_hours', 26)))) {
+            return $this->result(HealthStatus::Warning, __('Last successful backup :date.', ['date' => $finishedAt->diffForHumans()]), $meta);
+        }
+
+        return $this->result(HealthStatus::Ok, __('Last successful backup :date.', ['date' => $finishedAt->diffForHumans()]), $meta);
     }
 
     protected function version(): array

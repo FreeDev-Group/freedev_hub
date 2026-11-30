@@ -1,3 +1,10 @@
-# FreeDev Hub scheduler (heartbeat, health checks, deadline reminders, hourly GitHub reconciliation).
-# Install for the web user: crontab -u www-data deploy/crontab
-* * * * * cd /var/www/freedev-hub/current && php artisan schedule:run >> /dev/null 2>&1
+# FreeDev Hub — installed by deploy/setup-server.sh as /etc/cron.d/freedev-hub (system crontab format,
+# so existing user crontabs on the server are never replaced).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Laravel scheduler (heartbeat, health checks, deadline reminders, hourly GitHub reconciliation).
+* * * * * www-data cd /var/www/freedev-hub/current && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
+
+# Daily MySQL + storage backup (02:30 server time); output kept in shared/backups/backup.log.
+30 2 * * * freedev-deploy bash /var/www/freedev-hub/current/deploy/backup.sh daily >> /var/www/freedev-hub/shared/backups/backup.log 2>&1

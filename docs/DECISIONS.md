@@ -186,3 +186,22 @@ platform milestones remain the single source.
 Reason: GitHub statistics are indicators; nothing in this module writes
 tasks, submissions, reviews, assessments or evaluations, so mentor validation
 cannot be bypassed, and the platform works with the integration disabled.
+
+## ADR-023 — Release-based Deployment from CI
+
+Decision: Production deploys only from `release/v1.0`, by the CI workflow's
+`deploy` job after Pint, PHPUnit (SQLite + MySQL), frontend build and audits
+pass, gated by the `PRODUCTION_DEPLOY_ENABLED` variable and the GitHub
+`production` environment. CI pushes the exact tested commit over SSH to a bare
+repository on the server and runs `deploy/deploy.sh` from that commit, which
+builds a new directory under `releases/`, links `shared/.env` and
+`shared/storage`, backs up MySQL + `storage/app` in maintenance mode, migrates,
+seeds reference data only, then switches the `current` symlink atomically.
+A failed health check switches the code back; migrations are never reversed
+automatically (restore a pre-deploy backup instead). Backups are plain
+`mysqldump` + `tar` scripts (no package), optionally GPG-encrypted and copied
+off-site with rsync; their status file feeds System → Health.
+Reason: no GitHub credentials or sudo rights on the server, reproducible
+releases, zero-downtime code switches, and a recovery path that never guesses
+how to undo schema changes.
+

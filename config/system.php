@@ -1,8 +1,14 @@
 <?php
 
 return [
-    // Application version shown in System health (set APP_VERSION on deploy).
-    'version' => env('APP_VERSION'),
+    // Application version shown in System health: APP_VERSION, else the REVISION file written by deploy/deploy.sh.
+    'version' => env('APP_VERSION') ?: (is_file(base_path('REVISION')) ? trim((string) file_get_contents(base_path('REVISION'))) : null),
+
+    // Status file written by deploy/backup.sh (shared storage); read by System health.
+    'backup_status_path' => env('BACKUP_STATUS_PATH', storage_path('app/backup-status.json')),
+
+    // A successful backup older than this is reported as a warning.
+    'backup_max_age_hours' => (int) env('BACKUP_MAX_AGE_HOURS', 26),
 
     // Allow SMTP/integration connections to private networks (e.g. a local Mailpit).
     // Keep false in production to prevent SSRF.

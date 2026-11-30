@@ -2,15 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/v1.0']
   pull_request:
+  # Manual runs; the deploy job only runs when dispatched from release/v1.0.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Superseded CI runs are cancelled, except on the production branch (never interrupt a deploy).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/release/v1.0' }}
 
 jobs:
   pint:
@@ -100,3 +103,85 @@ jobs:
         with:
           node-version: '22'
       - run: npm audit --omit=dev --audit-level=high
+
+  deploy:
+    name: Deploy to production
+    needs: [pint, tests, frontend, audit]
+    # Production branch only (push or manual dispatch), never main or pull requests,
+    # and only once the server is verified (repository/environment variable).
+    if: >-
+      github.ref == 'refs/heads/release/v1.0' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://hub.freedev.dev
+    # One production deployment at a time; queued runs wait instead of cancelling.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      DEPLOY_SHA: ${{ github.sha }}
+      APP_ROOT: /var/www/freedev-hub
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure SSH (strict host key checking)
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          SSH_USER: ${{ secrets.PRODUCTION_SSH_USER }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ]; then
+            echo "::error::Missing PRODUCTION_SSH_* secrets in the production environment"; exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host production
+            HostName $SSH_HOST
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+            LogLevel ERROR
+            ConnectTimeout 20
+            ServerAliveInterval 30
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Push the tested commit to the server repository
+        run: git push --force "production:$APP_ROOT/repository" "$DEPLOY_SHA:refs/heads/release"
+
+      - name: Deploy release (backup, build, migrate, activate)
+        # deploy.sh is read from the pushed commit itself; the session has no stdin (-n).
+        run: ssh -n production "bash <(git --git-dir=$APP_ROOT/repository show $DEPLOY_SHA:deploy/deploy.sh) $DEPLOY_SHA"
+
+      - name: Verify HTTPS health endpoint
+        run: curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 -o /dev/null https://hub.freedev.dev/up
+
+      - name: Deployment report
+        if: always()
+        run: |
+          {
+            echo "### Production deployment: ${{ job.status }}"
+            echo ""
+            echo "- Commit: \`$DEPLOY_SHA\`"
+            echo "- Branch: \`${GITHUB_REF_NAME}\` (${{ github.event_name }} by ${{ github.actor }})"
+            echo "- URL: https://hub.freedev.dev"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/config

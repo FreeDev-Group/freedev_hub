@@ -8,6 +8,7 @@ use App\Models\Repository;
 use App\Models\User;
 use App\Services\GitHub\GitHubClient;
 use App\Services\System\AuditLogger;
+use App\Services\System\EncryptionKeyValidator;
 use App\Services\System\HealthMonitor;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -51,6 +52,21 @@ Artisan::command('system:create-super-admin {email} {--name=Super Administrator}
 
     $this->info('Super administrator created. Two-factor setup is required on first access to System Administration.');
 })->purpose('Create a super administrator account (bootstrap)');
+
+Artisan::command('system:verify-encryption', function (EncryptionKeyValidator $validator) {
+    // Read-only: never generates, rotates, prints or writes APP_KEY.
+    $problems = $validator->configuredProblems();
+
+    foreach ($problems as $problem) {
+        $this->error($problem);
+    }
+
+    if ($problems !== []) {
+        return 1;
+    }
+
+    $this->info('Encryption key valid for '.config('app.cipher').'; encrypter resolved.');
+})->purpose('Verify APP_KEY encoding, length and cipher, and that the encrypter works (deployment gate)');
 
 Schedule::command('system:heartbeat')->everyMinute();
 Schedule::command('system:health-check')->everyFiveMinutes()->withoutOverlapping();

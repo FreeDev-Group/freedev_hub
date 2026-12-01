@@ -28,7 +28,20 @@ RELEASES="$APP_ROOT/releases"
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 fail() { log "ERROR: $*"; exit 1; }
-env_value() { grep -E "^$1=" "$SHARED/.env" | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
+env_value() { grep -E "^$1=" "$SHARED/.env" | tail -1 | cut -d= -f2- | sed -E "s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"; }
+
+# Read-only APP_KEY check before any dependency is installed: 'base64:' prefix, strict base64 and the
+# decoded length required by the cipher in config/app.php (AES-256-CBC = 32 bytes). The key is passed
+# on stdin (never in argv or output) and is never generated, rotated or rewritten.
+app_key_problem() {
+    env_value APP_KEY | "$PHP_BIN" -r '
+        $k = trim(stream_get_contents(STDIN));
+        if ($k === "") { echo "APP_KEY is empty"; exit(1); }
+        if (strncmp($k, "base64:", 7) !== 0) { echo "APP_KEY lacks the base64: prefix"; exit(1); }
+        $d = base64_decode(substr($k, 7), true);
+        if ($d === false) { echo "APP_KEY is not valid base64"; exit(1); }
+        if (strlen($d) !== 32) { echo "APP_KEY decodes to ".strlen($d)." bytes; AES-256-CBC requires 32"; exit(1); }'
+}
 
 # Queue workers: graceful restart through the cache, then make sure Supervisor runs them
 # (sudoers allows only status/start/stop/restart of this program group, see deploy/sudoers).
@@ -76,7 +89,9 @@ preflight() {
     [[ -w "$SHARED/backups" ]] && ok "shared/backups writable" || ko "$SHARED/backups missing or not writable"
     if [[ -r "$SHARED/.env" ]]; then
         ok "shared/.env readable"
-        [[ "$(env_value APP_KEY)" == base64:* ]] && ok "APP_KEY set" || ko "APP_KEY missing (never generate a new one for an existing install)"
+        local key_problem
+        key_problem="$(app_key_problem)" && ok "APP_KEY valid for AES-256-CBC" \
+            || ko "$key_problem (restore the original key; never generate a new one for an existing install)"
         [[ "$(env_value APP_ENV)" == production ]] && ok "APP_ENV=production" || ko "APP_ENV must be production"
         [[ "$(env_value APP_DEBUG)" == false ]] && ok "APP_DEBUG=false" || ko "APP_DEBUG must be false"
         [[ "$(env_value DB_CONNECTION)" == mysql ]] && ok "DB_CONNECTION=mysql" || ko "DB_CONNECTION must be mysql"
@@ -120,7 +135,7 @@ SHA="${1:-}"
 [[ -x "$COMPOSER_BIN" ]] || fail "Composer not found at $COMPOSER_BIN"
 [[ -f "$SHARED/.env" ]] || fail "$SHARED/.env is missing (see docs/DEPLOYMENT.md)"
 # Never generate or replace the APP_KEY: it encrypts stored secrets and sessions.
-[[ "$(env_value APP_KEY)" == base64:* ]] || fail "APP_KEY is not set in shared/.env"
+KEY_PROBLEM="$(app_key_problem)" || fail "invalid APP_KEY in shared/.env: $KEY_PROBLEM"
 git --git-dir="$REPO" cat-file -e "$SHA^{commit}" 2>/dev/null || fail "commit $SHA is not in $REPO"
 
 # One deployment (or rollback) at a time.
@@ -156,6 +171,10 @@ ln -s "$SHARED/.env" "$RELEASE/.env"
 cd "$RELEASE"
 log "installing PHP dependencies (PHP $("$PHP_BIN" -r 'echo PHP_VERSION;'))"
 "$PHP_BIN" "$COMPOSER_BIN" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress --quiet
+
+# Gate before downtime, migrations and activation: Laravel must accept the key and resolve its encrypter.
+log "verifying encryption key"
+"$PHP_BIN" artisan system:verify-encryption --no-interaction || fail "encryption validation failed; release not activated"
 
 log "building frontend assets"
 npm ci --include=dev --no-audit --no-fund --silent

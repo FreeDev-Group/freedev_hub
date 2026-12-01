@@ -53,14 +53,17 @@ Production job (`environment: production`, concurrency `production-deploy`, neve
    `PRODUCTION_SSH_KNOWN_HOSTS`.
 2. Pushes the commit to the server's bare `repository/` (no GitHub credentials on the server).
 3. **Preflight** — `deploy.sh --check` from that commit: PHP 8.4 + extensions, Composer, Node, writable
-   directories, `.env` values (`APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=mysql`,
+   directories, `.env` values (`APP_KEY` = `base64:` + strict base64 decoding to 32 bytes for AES-256-CBC, `APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=mysql`,
    database sessions/queue/cache, permissions), MariaDB login, restricted sudo, local HTTPS. Any failure stops the job.
 4. **Deploy** — `deploy.sh <sha>`: lock (`flock`) → extract release → link shared files →
-   `php8.4 composer-freedev install --no-dev` → `npm ci && npm run build` → `artisan optimize` →
+   `php8.4 composer-freedev install --no-dev` → **`artisan system:verify-encryption`** → `npm ci && npm run build` → `artisan optimize` →
    maintenance mode → pre-deploy backup → `migrate --force` → reference seeders only
    (`RolesAndPermissions`, `EvaluationTemplate`, `ResourceCategory`) → atomic switch → `up` →
    queue workers → local health check → prune releases (`KEEP_RELEASES=5`; current and previous always kept).
    A failed health check switches the code back to the previous release. **Migrations are never reversed automatically.**
+   `system:verify-encryption` validates `APP_KEY` (and `APP_PREVIOUS_KEYS`) against `config('app.cipher')`, resolves
+   Laravel's encrypter and round-trips a value; if it fails, the release is discarded before maintenance mode,
+   backup, migrations and activation, and the live release keeps serving.
 5. Verifies `https://hub.freedev.dev/up` from GitHub and writes a summary.
 
 ## 3. Remaining server preparation (root)
@@ -248,7 +251,12 @@ mariadb -e "DROP DATABASE freedev_hub_restore_test"
   server; GitHub secrets are masked; SSH uses a pinned host key (`StrictHostKeyChecking yes`).
 - `freedev-deploy`: key-only (`restrict`: no forwarding/PTY), no password, sudo limited to its own Supervisor
   group. The database user is limited to `freedev_hub.*`.
-- `deploy.sh` refuses to run as root, without PHP 8.4 at `/usr/bin/php8.4`, without `APP_KEY`, or on a commit
-  absent from the server repository; it never generates an `APP_KEY` or edits `shared/.env`.
+- `deploy.sh` refuses to run as root, without PHP 8.4 at `/usr/bin/php8.4`, with a missing or invalid `APP_KEY`
+  (wrong prefix, invalid base64, wrong decoded length, encrypter not resolvable), or on a commit absent from the
+  server repository. It never generates, rotates, prints or writes `APP_KEY` and never edits `shared/.env`.
+- **Invalid `APP_KEY`** (deploy fails with `invalid APP_KEY` or `encryption validation failed`): restore the original
+  key in `shared/.env` (password manager / backup). Run `php artisan key:generate --show` and paste the value by hand
+  only for a brand-new install with no encrypted data: a new key invalidates sessions, two-factor secrets and
+  encrypted settings. Check it with `php8.4 artisan system:verify-encryption` in `current/`, then redeploy.
 - `APP_DEBUG=false`, `LOG_LEVEL=warning`, daily logs (14 days), `display_errors` off, encrypted secure session
   cookies, HSTS and security headers; `.user.ini` and other dotfiles are not served.

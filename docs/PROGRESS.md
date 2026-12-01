@@ -488,6 +488,19 @@ an indicator and is never read by progression, reviews or evaluations.
   simulation of deploy (worker start via restricted command), rollback,
   preflight failure reporting and refusal of a non-8.4 PHP binary.
 
+### Deployment encryption-key gate (2026-12-01)
+
+- Cause: the first production deployment returned HTTP 500 because of an
+  invalid `APP_KEY`; the previous checks only tested the `base64:` prefix.
+- `deploy.sh` (preflight and deploy) now checks the prefix, strict base64 and
+  the 32-byte decoded length; the key goes through stdin, never argv or logs.
+- New read-only `system:verify-encryption` command (`EncryptionKeyValidator`):
+  validates `APP_KEY`/`APP_PREVIOUS_KEYS` against `config('app.cipher')`,
+  resolves the encrypter and round-trips a value. `deploy.sh` runs it after
+  `composer install`, before maintenance mode, migrations and activation.
+- APP_KEY is never generated, rotated, printed or overwritten automatically.
+- Tests: `tests/Feature/System/EncryptionKeyValidationTest.php`.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and

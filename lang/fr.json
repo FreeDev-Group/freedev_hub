@@ -1177,5 +1177,10 @@
     "Verified :date": "Vérifié le :date",
     "Webhook URL (events: push, issues, pull requests, reviews, installation)": "URL du webhook (événements : push, issues, pull requests, revues, installation)",
     "not a project member": "non membre du projet",
-    ":count repository failed to synchronize|:count repositories failed to synchronize": ":count dépôt n’a pas pu être synchronisé|:count dépôts n’ont pas pu être synchronisés"
+    ":count repository failed to synchronize|:count repositories failed to synchronize": ":count dépôt n’a pas pu être synchronisé|:count dépôts n’ont pas pu être synchronisés",
+    "Continue to System Administration": "Continuer vers l’administration système",
+    "Your previous setup can no longer be read. Start again to get a new QR code.": "Votre configuration précédente ne peut plus être lue. Recommencez pour obtenir un nouveau QR code.",
+    "Enter the 6-digit code shown in your authenticator app.": "Saisissez le code à 6 chiffres affiché dans votre application d’authentification.",
+    "authentication code": "code d’authentification",
+    "The provided two factor authentication code was invalid.": "Le code d’authentification à deux facteurs fourni est invalide."
 }

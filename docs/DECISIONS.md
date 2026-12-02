@@ -205,3 +205,17 @@ Reason: no GitHub credentials or sudo rights on the server, reproducible
 releases, zero-downtime code switches, and a recovery path that never guesses
 how to undo schema changes.
 
+## ADR-024 — Livewire Endpoint Gate and Browser E2E Tests
+
+Decision: deployments verify Livewire's APP_KEY-hashed endpoints, not only
+`/up`. `system:verify-livewire` runs after the route cache is built, and
+`deploy/healthcheck.sh` fetches the Livewire script and probes the update
+endpoint the login page advertises (deploy, preflight and CI). Critical
+browser flows are tested with Playwright (`@playwright/test`, dev only)
+against an isolated production-like server with cached routes; the first
+suite covers mandatory 2FA enrollment and sign-in. `/settings/two-factor`
+requires a recent password confirmation before the page loads.
+Reason: a route cache built before an `APP_KEY` correction made every
+Livewire action 404 while `/up` stayed healthy, and PHPUnit/Livewire tests
+cannot see a missing JavaScript asset. Playwright needs no PHP-side driver
+and runs headless in CI; Dusk would add a second PHP test stack.

@@ -106,6 +106,36 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  e2e:
+    name: Browser end-to-end (2FA enrollment and login)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, intl
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # tests/e2e/serve.sh uses its own SQLite database and a random APP_KEY; .env only provides defaults.
+      - run: cp .env.example .env
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
@@ -123,7 +153,7 @@ jobs:
 
   deploy:
     name: Production (${{ github.event_name == 'workflow_dispatch' && inputs.action || 'deploy' }})
-    needs: [pint, tests, frontend, audit]
+    needs: [pint, tests, frontend, e2e, audit]
     # Production branch only, after every check passed; never main or pull requests.
     # Deploys (push or dispatch "deploy") require PRODUCTION_DEPLOY_ENABLED=true;
     # dispatch "preflight" only verifies the server and changes nothing in the live application.
@@ -192,9 +222,14 @@ jobs:
         # deploy.sh is read from the pushed commit itself; the session has no stdin (-n).
         run: ssh -n production "bash <(git --git-dir=$APP_ROOT/repository show $DEPLOY_SHA:deploy/deploy.sh) $DEPLOY_SHA"
 
-      - name: Verify HTTPS health endpoint
+      - name: Verify HTTPS health (/up and Livewire assets)
         if: env.DEPLOY_MODE == 'deploy'
-        run: curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 -o /dev/null https://hub.freedev.dev/up
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            bash deploy/healthcheck.sh https://hub.freedev.dev && exit 0
+            sleep 10
+          done
+          exit 1
 
       - name: Deployment report
         if: always()

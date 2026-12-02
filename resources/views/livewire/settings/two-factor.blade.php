@@ -24,6 +24,9 @@
             @endif
 
             <div class="flex flex-wrap gap-2">
+                @if ($mandatory)
+                    <flux:button variant="primary" icon="cog-6-tooth" :href="route('system.dashboard')">{{ __('Continue to System Administration') }}</flux:button>
+                @endif
                 <flux:button wire:click="regenerate">{{ __('Regenerate recovery codes') }}</flux:button>
                 @unless ($mandatory)
                     <flux:modal.trigger name="confirm-2fa-disable">
@@ -42,14 +45,19 @@
                 <flux:text size="sm">{{ __('Setup key') }}</flux:text>
                 <code class="font-mono text-sm">{{ $setupKey }}</code>
             </div>
-            <form wire:submit="confirm" class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                <flux:input wire:model="code" :label="__('Authentication code')" inputmode="numeric" autocomplete="one-time-code" class="sm:max-w-48" />
-                <flux:button variant="primary" type="submit">{{ __('Confirm') }}</flux:button>
+            <form wire:submit="confirm" class="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <flux:input wire:model="code" :label="__('Authentication code')" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required class="sm:max-w-48" />
+                <flux:button variant="primary" type="submit" class="sm:mt-6">{{ __('Confirm') }}</flux:button>
             </form>
         @else
+            @if ($unreadable)
+                <flux:callout variant="warning" icon="exclamation-triangle" :heading="__('Your previous setup can no longer be read. Start again to get a new QR code.')" />
+            @endif
             <flux:text>{{ $mandatory ? __('Super administrators must enable two-factor authentication before accessing System Administration.') : __('Add a second step to your sign-in with an authenticator app.') }}</flux:text>
             <flux:button variant="primary" icon="shield-check" wire:click="enable">{{ __('Enable two-factor authentication') }}</flux:button>
         @endif
-        <flux:error name="code" />
+        @unless ($pending)
+            <flux:error name="code" />
+        @endunless
     </div>
 </x-settings-layout>

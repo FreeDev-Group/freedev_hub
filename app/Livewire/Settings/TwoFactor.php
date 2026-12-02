@@ -4,7 +4,9 @@ namespace App\Livewire\Settings;
 
 use App\Enums\Role;
 use App\Livewire\Concerns\ConfirmsPassword;
+use App\Models\User;
 use App\Services\System\AuditLogger;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -29,7 +31,14 @@ class TwoFactor extends Component
             return;
         }
 
-        $enable(Auth::user());
+        $user = Auth::user();
+
+        if ($user->hasConfirmedTwoFactor()) {
+            return;
+        }
+
+        // A pending secret encrypted under a previous APP_KEY can never be shown or confirmed: replace it.
+        $enable($user, force: $this->pendingSecret($user) === false);
     }
 
     public function confirm(ConfirmTwoFactorAuthentication $confirm, AuditLogger $audit): void
@@ -38,6 +47,13 @@ class TwoFactor extends Component
         if (! $this->passwordConfirmed()) {
             return;
         }
+
+        $this->code = preg_replace('/\s+/', '', $this->code);
+        $this->validate(
+            ['code' => ['required', 'digits:6']],
+            ['code.digits' => __('Enter the 6-digit code shown in your authenticator app.')],
+            ['code' => __('authentication code')],
+        );
 
         $confirm(Auth::user(), $this->code);
         $this->reset('code');
@@ -72,15 +88,33 @@ class TwoFactor extends Component
         $audit->record('security.two_factor_disabled', Auth::user());
     }
 
+    /**
+     * The decrypted secret of an unconfirmed enrollment: null when none is pending, false when unreadable.
+     */
+    private function pendingSecret(User $user): string|false|null
+    {
+        if ($user->two_factor_secret === null || $user->two_factor_confirmed_at !== null) {
+            return null;
+        }
+
+        try {
+            return decrypt($user->two_factor_secret);
+        } catch (DecryptException) {
+            return false;
+        }
+    }
+
     public function render(): View
     {
         $user = Auth::user()->fresh();
+        $secret = $this->pendingSecret($user);
 
         return view('livewire.settings.two-factor', [
-            'pending' => $user->two_factor_secret !== null && $user->two_factor_confirmed_at === null,
+            'pending' => is_string($secret),
+            'unreadable' => $secret === false,
             'enabled' => $user->hasConfirmedTwoFactor(),
-            'qrCode' => $user->two_factor_secret && ! $user->two_factor_confirmed_at ? $user->twoFactorQrCodeSvg() : null,
-            'setupKey' => $user->two_factor_secret && ! $user->two_factor_confirmed_at ? decrypt($user->two_factor_secret) : null,
+            'qrCode' => is_string($secret) ? $user->twoFactorQrCodeSvg() : null,
+            'setupKey' => is_string($secret) ? $secret : null,
             'recoveryCodes' => $this->showRecoveryCodes && $user->two_factor_recovery_codes ? $user->recoveryCodes() : [],
             'mandatory' => $user->hasRoleEnum(Role::SuperAdmin),
         ])->title(__('Two-factor authentication'));

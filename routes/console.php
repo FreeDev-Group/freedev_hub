@@ -10,6 +10,7 @@ use App\Services\GitHub\GitHubClient;
 use App\Services\System\AuditLogger;
 use App\Services\System\EncryptionKeyValidator;
 use App\Services\System\HealthMonitor;
+use App\Services\System\LivewireEndpointValidator;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,21 @@ Artisan::command('system:verify-encryption', function (EncryptionKeyValidator $v
 
     $this->info('Encryption key valid for '.config('app.cipher').'; encrypter resolved.');
 })->purpose('Verify APP_KEY encoding, length and cipher, and that the encrypter works (deployment gate)');
+
+Artisan::command('system:verify-livewire', function (LivewireEndpointValidator $validator) {
+    // Read-only: catches a route cache built under another APP_KEY/APP_DEBUG (Livewire's hashed endpoints).
+    $problems = $validator->problems();
+
+    foreach ($problems as $problem) {
+        $this->error($problem);
+    }
+
+    if ($problems !== []) {
+        return 1;
+    }
+
+    $this->info('Livewire script and update endpoints match the current configuration'.(app()->routesAreCached() ? ' (route cache).' : '.'));
+})->purpose('Verify that Livewire hashed endpoints are routable (deployment gate)');
 
 Schedule::command('system:heartbeat')->everyMinute();
 Schedule::command('system:health-check')->everyFiveMinutes()->withoutOverlapping();

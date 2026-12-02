@@ -14,8 +14,9 @@ umask 027
 
 APP_ROOT="${APP_ROOT:-/var/www/freedev-hub}"
 APP_URL_HOST="${APP_URL_HOST:-hub.freedev.dev}"
-# Checked through local Nginx (bypasses DNS/Cloudflare).
-HEALTH_CHECK_URL="${HEALTH_CHECK_URL:-https://$APP_URL_HOST/up}"
+# Checked through local Nginx (bypasses DNS/Cloudflare): /up and the Livewire assets (deploy/healthcheck.sh).
+HEALTH_CHECK_BASE="${HEALTH_CHECK_BASE:-https://$APP_URL_HOST}"
+HEALTH_CHECK_URL="$HEALTH_CHECK_BASE/up"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 # PHP 8.4 is always called explicitly; the system default `php` is never used.
 PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"
@@ -113,7 +114,15 @@ preflight() {
         && ok "restricted sudo for queue workers" || ko "sudoers rule missing (deploy/sudoers -> /etc/sudoers.d/freedev-hub)"
     $SUPERVISORCTL status "$WORKERS" >/dev/null 2>&1 && ok "queue workers running" || info "queue workers not running (started by the first deployment)"
     if curl -fsS -o /dev/null --max-time 10 --resolve "$APP_URL_HOST:443:127.0.0.1" "$HEALTH_CHECK_URL"; then
-        ok "local HTTPS health check"
+        ok "local HTTPS health check (/up)"
+        # Livewire endpoints of the live release (hashed from APP_KEY; stale after a key change without re-caching).
+        if [[ -f "$APP_ROOT/current/deploy/healthcheck.sh" ]]; then
+            HEALTH_RESOLVE=127.0.0.1 bash "$APP_ROOT/current/deploy/healthcheck.sh" "$HEALTH_CHECK_BASE" >/dev/null 2>&1 \
+                && ok "live release: Livewire script and update endpoints" \
+                || ko "live release: Livewire endpoints broken (stale route cache after an APP_KEY/APP_DEBUG change: redeploy, or in current/ run artisan config:cache and route:cache; see docs/DEPLOYMENT.md)"
+        else
+            info "live release predates deploy/healthcheck.sh; Livewire endpoints not checked"
+        fi
     elif curl -sS -o /dev/null --max-time 10 --resolve "$APP_URL_HOST:443:127.0.0.1" "https://$APP_URL_HOST/" 2>/dev/null; then
         info "TLS/Nginx answer locally; application not deployed yet or unhealthy"
     else
@@ -183,6 +192,8 @@ rm -rf node_modules
 
 # Config/route/view/event caches are per release; build them before downtime.
 "$PHP_BIN" artisan optimize --quiet
+# Livewire 4 endpoints are hashed from APP_KEY: the cached routes must match the key pages will render.
+"$PHP_BIN" artisan system:verify-livewire --no-interaction || fail "Livewire endpoints do not match the route cache; release not activated"
 "$PHP_BIN" artisan storage:link --force --quiet >/dev/null 2>&1 || true
 
 log "maintenance mode and pre-deployment backup"
@@ -204,14 +215,16 @@ mv -Tf "$APP_ROOT/current.next" "$APP_ROOT/current"
 MAINTENANCE=0
 ensure_workers
 
-log "local health check"
+log "local health check (/up and Livewire assets)"
 healthy=0
-for _ in 1 2 3 4 5 6; do
-    if curl -fsS -o /dev/null --max-time 10 --resolve "$APP_URL_HOST:443:127.0.0.1" "$HEALTH_CHECK_URL"; then
+for attempt in 1 2 3 4 5 6; do
+    if HEALTH_RESOLVE=127.0.0.1 bash "$RELEASE/deploy/healthcheck.sh" "$HEALTH_CHECK_BASE" > "$RELEASE/storage/logs/.healthcheck" 2>&1; then
         healthy=1; break
     fi
+    [[ $attempt -eq 6 ]] && cat "$RELEASE/storage/logs/.healthcheck"
     sleep 5
 done
+rm -f "$RELEASE/storage/logs/.healthcheck"
 
 if [[ $healthy -ne 1 ]]; then
     if [[ -n "$PREVIOUS" && -d "$PREVIOUS" ]]; then

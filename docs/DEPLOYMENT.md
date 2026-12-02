@@ -40,7 +40,7 @@ and existing crontabs are never changed.
 
 ## 2. Pipeline (`.github/workflows/ci.yml`)
 
-| Trigger | Pint · PHPUnit (SQLite, MySQL 8.4, **MariaDB 10.11**) · frontend build · audits | Production job |
+| Trigger | Pint · PHPUnit (SQLite, MySQL 8.4, **MariaDB 10.11**) · frontend build · browser E2E · audits | Production job |
 |---|---|---|
 | Push / PR to `main`, any PR | ✔ | ✘ |
 | Push to `release/v1.0` | ✔ | deploy, only if all checks pass **and** `PRODUCTION_DEPLOY_ENABLED=true` |
@@ -57,14 +57,29 @@ Production job (`environment: production`, concurrency `production-deploy`, neve
    database sessions/queue/cache, permissions), MariaDB login, restricted sudo, local HTTPS. Any failure stops the job.
 4. **Deploy** — `deploy.sh <sha>`: lock (`flock`) → extract release → link shared files →
    `php8.4 composer-freedev install --no-dev` → **`artisan system:verify-encryption`** → `npm ci && npm run build` → `artisan optimize` →
+   **`artisan system:verify-livewire`** →
    maintenance mode → pre-deploy backup → `migrate --force` → reference seeders only
    (`RolesAndPermissions`, `EvaluationTemplate`, `ResourceCategory`) → atomic switch → `up` →
-   queue workers → local health check → prune releases (`KEEP_RELEASES=5`; current and previous always kept).
+   queue workers → local health check (`deploy/healthcheck.sh`) → prune releases (`KEEP_RELEASES=5`; current and previous always kept).
    A failed health check switches the code back to the previous release. **Migrations are never reversed automatically.**
    `system:verify-encryption` validates `APP_KEY` (and `APP_PREVIOUS_KEYS`) against `config('app.cipher')`, resolves
    Laravel's encrypter and round-trips a value; if it fails, the release is discarded before maintenance mode,
    backup, migrations and activation, and the live release keeps serving.
-5. Verifies `https://hub.freedev.dev/up` from GitHub and writes a summary.
+   `system:verify-livewire` checks that the Livewire script and update endpoints the pages will reference
+   (`/livewire-<hash>/…`, hash derived from `APP_KEY`) are matched by the cached routes; otherwise the release is
+   discarded before downtime.
+5. Runs `deploy/healthcheck.sh https://hub.freedev.dev` from GitHub (through Cloudflare) and writes a summary.
+
+**Health check** (`deploy/healthcheck.sh <base-url>`, read-only, used by deploy, preflight and CI): `/up` = 200,
+`/login` = 200 and references the Livewire script, that script = 200 JavaScript, and its update endpoint is routed
+(an anonymous POST must be rejected by CSRF with 419, never 404/405/5xx). `/up` alone stays green when Livewire is
+broken. Preflight also runs it against the live release (`HEALTH_RESOLVE=127.0.0.1` = through local Nginx).
+
+**Browser E2E** (`npm run test:e2e`, job `Browser end-to-end (2FA enrollment and login)`): Playwright/Chromium
+against an isolated production-like server (`tests/e2e/serve.sh`: own SQLite database, random `APP_KEY`,
+`APP_DEBUG=false`, cached routes). Covers password confirmation, QR code/setup key, invalid and valid TOTP codes,
+recovery codes, access to System Administration, then sign-in with a TOTP code and with a single-use recovery code.
+Locally: `npm run build && npx playwright install chromium && npm run test:e2e`.
 
 ## 3. Remaining server preparation (root)
 
@@ -168,7 +183,7 @@ Environment **production** (secrets already configured: `PRODUCTION_SSH_HOST`, `
 1. Environment → Deployment branches: **selected branches → `release/v1.0`**; optionally required reviewers.
 2. Variables → `PRODUCTION_DEPLOY_ENABLED=false` (absent = disabled).
 3. Branch protection for `release/v1.0`: pull request required; required checks `Laravel Pint`, `PHPUnit (sqlite)`,
-   `PHPUnit (mysql)`, `PHPUnit (mariadb)`, `Frontend build`, `Dependency audit`; no force push or deletion; restricted push.
+   `PHPUnit (mysql)`, `PHPUnit (mariadb)`, `Frontend build`, `Browser end-to-end (2FA enrollment and login)`, `Dependency audit`; no force push or deletion; restricted push.
 4. Push `release/v1.0`; wait for all checks (deployment is skipped while disabled).
 5. Actions → CI → **Run workflow** on `release/v1.0`, action **preflight** → must pass.
 6. Set `PRODUCTION_DEPLOY_ENABLED=true`, then **Run workflow**, action **deploy** (or push to `release/v1.0`).
@@ -178,7 +193,7 @@ Environment **production** (secrets already configured: `PRODUCTION_SSH_HOST`, `
    cd /var/www/freedev-hub/current && /usr/bin/php8.4 artisan system:create-super-admin <email> --name="<name>"
    ```
 8. Verify: `curl -I http://hub.freedev.dev` (301 → HTTPS), `curl -I https://hub.freedev.dev` (HSTS, HTTP/2),
-   login, System → Health (database, queue, scheduler, backup), `sudo supervisorctl status 'freedev-hub-worker:*'`.
+   `bash current/deploy/healthcheck.sh https://hub.freedev.dev`, login, 2FA enrollment, System → Health (database, queue, scheduler, backup), `sudo supervisorctl status 'freedev-hub-worker:*'`.
 
 ## 5. Operations (as `freedev-deploy`)
 
@@ -188,6 +203,8 @@ bash <(git --git-dir=repository show <sha>:deploy/deploy.sh) --check      # pref
 bash <(git --git-dir=repository show <sha>:deploy/deploy.sh) <sha>        # manual deploy of a pushed commit
 bash current/deploy/rollback.sh --list                                    # releases (* = active)
 bash current/deploy/rollback.sh [<release-id>]                            # default: previous release
+bash current/deploy/healthcheck.sh https://hub.freedev.dev                # /up + Livewire assets
+(cd current && /usr/bin/php8.4 artisan system:verify-livewire)            # cached routes vs. Livewire endpoints
 sudo -n /usr/bin/supervisorctl status 'freedev-hub-worker:*'
 tail -f shared/storage/logs/laravel-$(date +%F).log shared/storage/logs/worker.log
 ```
@@ -258,5 +275,23 @@ mariadb -e "DROP DATABASE freedev_hub_restore_test"
   key in `shared/.env` (password manager / backup). Run `php artisan key:generate --show` and paste the value by hand
   only for a brand-new install with no encrypted data: a new key invalidates sessions, two-factor secrets and
   encrypted settings. Check it with `php8.4 artisan system:verify-encryption` in `current/`, then redeploy.
+- **After any `APP_KEY` or `APP_DEBUG` change in `shared/.env`, redeploy** (or rebuild the caches below). Livewire 4
+  serves its script and actions under `/livewire-<hash>/`, with the hash derived from `APP_KEY`; a route cache built
+  under the previous key keeps the old paths while pages load the new ones, so the script and every action return
+  404 and buttons (e.g. "Enable two-factor authentication") silently do nothing, while `/up` stays green.
+  Symptom: `healthcheck.sh` reports the Livewire script 404. Fix without redeploying:
+  ```bash
+  sudo -u freedev-deploy -i && cd /var/www/freedev-hub/current
+  /usr/bin/php8.4 artisan config:cache && /usr/bin/php8.4 artisan route:cache
+  /usr/bin/php8.4 artisan system:verify-livewire
+  # as root, only if OPcache does not revalidate files (opcache.validate_timestamps=0): systemctl reload php8.4-fpm
+  bash deploy/healthcheck.sh https://hub.freedev.dev
+  ```
+  (`optimize:clear` would also flush the database cache store: not needed.) Users then sign in again, since the
+  sessions encrypted with the old key are invalid. A two-factor setup started under the old key cannot be decrypted:
+  the settings page says so and "Enable two-factor authentication" issues a new secret. A **confirmed** 2FA secret
+  encrypted with an old key can only be recovered by restoring that key (add it to `APP_PREVIOUS_KEYS`).
+- Nginx routes `/livewire-<hash>/…` to `index.php` through an explicit regex location placed before any other regex
+  location (`deploy/nginx.conf`), so a later static-asset rule cannot shadow these dynamic endpoints.
 - `APP_DEBUG=false`, `LOG_LEVEL=warning`, daily logs (14 days), `display_errors` off, encrypted secure session
   cookies, HSTS and security headers; `.user.ini` and other dotfiles are not served.

@@ -501,6 +501,43 @@ an indicator and is never read by progression, reviews or evaluations.
 - APP_KEY is never generated, rotated, printed or overwritten automatically.
 - Tests: `tests/Feature/System/EncryptionKeyValidationTest.php`.
 
+### Two-factor activation in production (2026-12-02)
+
+- Symptom: on https://hub.freedev.dev, "Enable two-factor authentication" did
+  nothing for the super administrator, so System Administration stayed locked.
+- Root cause: Livewire 4 serves its script and actions under
+  `/livewire-<hash>/`, the hash being `sha256(APP_KEY . 'livewire-endpoint')`.
+  The route cache was built before `APP_KEY` was corrected: pages referenced
+  the new hash while the cached routes only matched the old one, so
+  `livewire.min.js` and `/update` returned 404, Livewire never started and no
+  button worked. `/up` stayed green. Reproduced locally (route cache built
+  with one key, served with another) and in the browser test.
+- `system:verify-livewire` (`LivewireEndpointValidator`, read-only): checks
+  that the script and update endpoints the pages reference are routable.
+  `deploy.sh` runs it after `artisan optimize`, before downtime.
+- `deploy/healthcheck.sh`: `/up` + `/login` + Livewire script (200 JS) +
+  update endpoint routed (419 without a session). Used by the deploy health
+  check (rollback on failure), the preflight (live release) and CI.
+- Nginx: explicit regex location for `/livewire-<hash>/` → `index.php`
+  (defensive; the previous `location /` already routed it). Applies on the
+  server after reinstalling the vhost (`setup-server.sh`).
+- 2FA settings: the page requires a recent password confirmation (Fortify
+  `confirmPassword`), so enrollment works on the first click and Fortify
+  returns to `/settings/two-factor`; actions still re-check the timeout.
+  The authentication code is validated (required, 6 digits, spaces removed)
+  with clear messages. A pending setup encrypted under an older `APP_KEY` is
+  reported and replaced on "Enable" (it used to cause a 500). After
+  enrollment, recovery codes are shown with "Continue to System
+  Administration". Super administrators still cannot disable 2FA.
+- Tests: `tests/Feature/Settings/TwoFactorEnrollmentTest.php`,
+  `tests/Feature/System/LivewireEndpointValidationTest.php` (PHPUnit), and
+  `tests/e2e/two-factor.spec.js` (Playwright/Chromium, `npm run test:e2e`,
+  CI job `e2e`): enrollment, invalid/valid TOTP, recovery codes, System
+  Administration, then TOTP and single-use recovery-code sign-ins, all with
+  cached routes and `APP_DEBUG=false`.
+- Production fix: redeploy (new release caches are built with the current
+  key), or `config:cache` + `route:cache` in `current/` (docs/DEPLOYMENT.md §7).
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -536,12 +573,16 @@ an indicator and is never read by progression, reviews or evaluations.
 
 ## Next Action
 
-1. Push `main` and `release/v1.0` (deployment stays disabled); confirm all CI
+1. Fix production 2FA: deploy this change (or rebuild config/route caches in
+   `current/`, docs/DEPLOYMENT.md §7), run `deploy/healthcheck.sh`, then enroll
+   the super administrator and store the recovery codes. Add the
+   `Browser end-to-end (2FA enrollment and login)` check to branch protection.
+2. Push `main` and `release/v1.0` (deployment stays disabled); confirm all CI
    jobs pass, including `PHPUnit (mysql)` and `PHPUnit (mariadb)`.
-2. Run the remaining root steps (docs/DEPLOYMENT.md §3) and the preflight as
+3. Run the remaining root steps (docs/DEPLOYMENT.md §3) and the preflight as
    `freedev-deploy`; then Actions → Run workflow → `preflight`.
-3. Enable `PRODUCTION_DEPLOY_ENABLED`, deploy, create the super administrator,
+4. Enable `PRODUCTION_DEPLOY_ENABLED`, deploy, create the super administrator,
    verify System → Health and test a MariaDB restore (§6.3).
-4. Create and install the GitHub App, then verify webhooks, OAuth linking and a
+5. Create and install the GitHub App, then verify webhooks, OAuth linking and a
    manual sync on a real repository.
-5. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.
+6. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.

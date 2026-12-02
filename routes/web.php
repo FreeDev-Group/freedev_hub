@@ -96,7 +96,11 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', Profile::class)->name('settings.profile');
     Route::get('settings/password', Password::class)->name('settings.password');
     Route::view('settings/appearance', 'settings.appearance')->name('settings.appearance');
-    Route::get('settings/two-factor', TwoFactor::class)->name('settings.two-factor');
+    // Password confirmed before the page (Fortify confirmPassword option), so enrollment actions run on the
+    // first click instead of bouncing through the confirmation screen; actions still re-check the timeout.
+    Route::get('settings/two-factor', TwoFactor::class)
+        ->middleware('password.confirm:password.confirm,'.config('system.reauth_timeout'))
+        ->name('settings.two-factor');
     Route::get('settings/notifications', NotificationSettings::class)->name('settings.notifications');
     Route::get('settings/github', GitHubSettings::class)->name('settings.github');
     Route::get('github/connect', [GitHubAccountController::class, 'connect'])->middleware('throttle:10,1')->name('github.connect');

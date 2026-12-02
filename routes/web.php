@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountActivationController;
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GitHubAccountController;
@@ -41,6 +42,12 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/dashboard');
 
 Route::get('branding/logo', BrandingLogoController::class)->name('branding.logo');
+
+// Account invitations (single-use, expiring links emailed by SendUserInvitation).
+Route::middleware('guest')->controller(AccountActivationController::class)->group(function () {
+    Route::get('invitation/{token}', 'show')->middleware('throttle:30,1')->name('invitation.show');
+    Route::post('invitation', 'store')->middleware('throttle:6,1')->name('invitation.store');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\AccountStatus;
 use App\Enums\NotificationType;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +23,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'locale', 'is_active', 'cohort_id'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
@@ -39,6 +41,10 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
             'notification_preferences' => 'array',
+            'activated_at' => 'datetime',
+            'invitation_sent_at' => 'datetime',
+            'invitation_expires_at' => 'datetime',
+            'invitation_failed_at' => 'datetime',
         ];
     }
 
@@ -79,6 +85,58 @@ class User extends Authenticatable
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Accounts are pending until the invited person chooses a password; deactivation takes precedence.
+     */
+    public function accountStatus(): AccountStatus
+    {
+        return match (true) {
+            ! $this->is_active => AccountStatus::Deactivated,
+            $this->activated_at !== null => AccountStatus::Active,
+            $this->invitation_failed_at !== null => AccountStatus::DeliveryFailed,
+            $this->invitation_expires_at?->isPast() ?? false => AccountStatus::InvitationExpired,
+            default => AccountStatus::Pending,
+        };
+    }
+
+    public function isPendingActivation(): bool
+    {
+        return $this->activated_at === null;
+    }
+
+    /**
+     * Same rules as accountStatus(), as a query.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithAccountStatus(Builder $query, AccountStatus $status): void
+    {
+        $pending = fn (Builder $q) => $q->where('is_active', true)->whereNull('activated_at');
+
+        match ($status) {
+            AccountStatus::Deactivated => $query->where('is_active', false),
+            AccountStatus::Active => $query->where('is_active', true)->whereNotNull('activated_at'),
+            AccountStatus::DeliveryFailed => $query->where($pending)->whereNotNull('invitation_failed_at'),
+            AccountStatus::InvitationExpired => $query->where($pending)->whereNull('invitation_failed_at')
+                ->where('invitation_expires_at', '<', now()),
+            AccountStatus::Pending => $query->where($pending)->whereNull('invitation_failed_at')
+                ->where(fn ($q) => $q->whereNull('invitation_expires_at')->orWhere('invitation_expires_at', '>=', now())),
+        };
+    }
+
+    /**
+     * Accounts awaiting activation use their invitation, never "Forgot password?" (silently ignored,
+     * so the response does not reveal the account state).
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if ($this->isPendingActivation()) {
+            return;
+        }
+
+        parent::sendPasswordResetNotification($token);
     }
 
     /** @return BelongsTo<Cohort, $this> */
@@ -179,6 +237,14 @@ class User extends Authenticatable
     public function wantsNotification(NotificationType $type, string $channel): bool
     {
         return (bool) ($this->notification_preferences[$type->value][$channel] ?? $channel === 'database');
+    }
+
+    /**
+     * Emails and notifications are rendered in the user's language.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale ?: null;
     }
 
     public function hasConfirmedTwoFactor(): bool

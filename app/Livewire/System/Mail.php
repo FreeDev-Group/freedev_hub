@@ -6,6 +6,7 @@ use App\Actions\System\SaveEmailTemplate;
 use App\Actions\System\SendTestEmail;
 use App\Actions\System\UpdateMailSettings;
 use App\Livewire\Concerns\ConfirmsPassword;
+use App\Mail\Design\EmailPreviews;
 use App\Models\EmailDelivery;
 use App\Models\EmailTemplate;
 use App\Models\SystemSetting;
@@ -15,6 +16,7 @@ use App\Services\System\SystemSettings;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -50,6 +52,22 @@ class Mail extends Component
     public string $templateSubject = '';
 
     public string $templateBody = '';
+
+    /** Email preview (rendered server-side, shown in a sandboxed iframe). */
+    #[Locked]
+    public string $previewSubject = '';
+
+    #[Locked]
+    public string $previewHtml = '';
+
+    #[Locked]
+    public string $previewText = '';
+
+    #[Locked]
+    public string $previewLocale = '';
+
+    #[Locked]
+    public bool $previewIsDraft = false;
 
     public function mount(SystemSettings $settings): void
     {
@@ -126,6 +144,13 @@ class Mail extends Component
         $this->resetErrorBag();
 
         $action->handle(Auth::user(), $this->recipient);
+
+        if ($reason = MailTester::undeliverableReason()) {
+            Flux::toast($reason, variant: 'warning');
+
+            return;
+        }
+
         Flux::toast(__('Test email sent to :email.', ['email' => $this->recipient]), variant: 'success');
     }
 
@@ -153,6 +178,53 @@ class Mail extends Component
         $this->templateBody = $template?->body ?? $definition['body'];
         $this->resetValidation();
         Flux::modal('template-form')->show();
+    }
+
+    /**
+     * Saved template, with sample data.
+     */
+    public function preview(string $key, EmailPreviews $previews): void
+    {
+        $this->authorize('manage', SystemSetting::class);
+        abort_unless(isset(EmailTemplate::definitions()[$key]), 404);
+
+        $this->showPreview($previews->render($key, Auth::user()), false);
+    }
+
+    /**
+     * Unsaved edits from the template form: nothing is stored.
+     */
+    public function previewDraft(EmailPreviews $previews): void
+    {
+        $this->authorize('manage', SystemSetting::class);
+        abort_unless(isset(EmailTemplate::definitions()[$this->templateKey]), 404);
+        $this->validate(['templateSubject' => ['required', 'string', 'max:200'], 'templateBody' => ['required', 'string', 'max:5000']]);
+
+        $this->showPreview($previews->render($this->templateKey, Auth::user(), ['subject' => $this->templateSubject, 'body' => $this->templateBody]), true);
+    }
+
+    /**
+     * The test email as it will be sent (sender's language).
+     */
+    public function previewTestEmail(EmailPreviews $previews): void
+    {
+        $this->authorize('manage', SystemSetting::class);
+
+        $this->showPreview($previews->render(EmailTemplate::keyFor('test_email', Auth::user()->locale), Auth::user()), false);
+    }
+
+    /**
+     * @param  array{subject: string, html: string, text: string, locale: string}  $preview
+     */
+    protected function showPreview(array $preview, bool $draft): void
+    {
+        $this->resetErrorBag();
+        $this->previewSubject = $preview['subject'];
+        $this->previewHtml = $preview['html'];
+        $this->previewText = $preview['text'];
+        $this->previewLocale = $preview['locale'];
+        $this->previewIsDraft = $draft;
+        Flux::modal('email-preview')->show();
     }
 
     public function saveTemplate(SaveEmailTemplate $action): void

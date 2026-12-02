@@ -30,7 +30,7 @@
             </flux:select>
 
             @unless ($user)
-                <flux:callout icon="envelope" variant="secondary" :text="__('The user will receive an email with a link to choose their password.')" />
+                <flux:callout icon="envelope" variant="secondary" :text="trans_choice('The user receives an invitation email to choose their password. The link is valid for :count hour and works once.|The user receives an invitation email to choose their password. The link is valid for :count hours and works once.', $invitationHours)" />
             @endunless
 
             <div class="flex items-center gap-2 border-t border-zinc-200 pt-5 dark:border-zinc-800">

@@ -21,7 +21,7 @@ touch "$DB_DATABASE"
 php artisan migrate --force --no-interaction --quiet
 php artisan db:seed --class=RolesAndPermissionsSeeder --force --no-interaction --quiet
 php artisan tinker --execute '
-    $user = App\Models\User::create(["name" => "E2E Root", "email" => "root@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true]);
+    $user = App\Models\User::forceCreate(["name" => "E2E Root", "email" => "root@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
     $user->syncRoles([App\Enums\Role::SuperAdmin->value]);'
 
 php artisan route:cache --quiet

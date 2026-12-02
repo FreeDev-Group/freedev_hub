@@ -26,6 +26,14 @@ class UserPolicy
         return $actor->can(Permission::ManageUsers->value) && ! $user->hasRoleEnum(Role::SuperAdmin);
     }
 
+    /**
+     * (Re)send an invitation: organizational accounts that are active and not yet activated.
+     */
+    public function invite(User $actor, User $user): bool
+    {
+        return $this->update($actor, $user) && $user->is_active && $user->isPendingActivation();
+    }
+
     public function deactivate(User $actor, User $user): bool
     {
         return $this->update($actor, $user) && $actor->isNot($user);

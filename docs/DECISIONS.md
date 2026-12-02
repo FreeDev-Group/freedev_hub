@@ -219,3 +219,30 @@ Reason: a route cache built before an `APP_KEY` correction made every
 Livewire action 404 while `/up` stayed healthy, and PHPUnit/Livewire tests
 cannot see a missing JavaScript asset. Playwright needs no PHP-side driver
 and runs headless in CI; Dusk would add a second PHP test stack.
+
+## ADR-025 — Account Invitations through a Dedicated Password Broker
+
+Decision: organizational accounts are created pending and activated by an
+emailed, single-use, expiring invitation. Tokens use Laravel's password
+broker with a separate `invitations` broker and table; the queued job creates
+the token at send time; activation status is derived from `is_active`,
+`activated_at` and the invitation columns (not a stored status). Existing
+accounts are backfilled as activated. Super administrators keep their
+separate provisioning.
+Reason: reuses the framework's hashed token storage, expiry and single-use
+deletion instead of custom crypto; separate tables keep password resets and
+invitations from invalidating each other; creating the token inside the job
+keeps it out of queue payloads; a derived status cannot drift from the data.
+
+## ADR-026 — Email Design System
+
+Decision: all transactional emails are built from one content model
+(`EmailContent`) rendered by one Blade layout and a small set of email
+components, with a generated plain-text twin. Notifications use
+`MailMessage::view()` with the same views instead of Laravel's default
+notification theme. Editable templates hold only the message text, one per
+language; notices, cards and the footer are code. Users declare their locale
+through `HasLocalePreference`.
+Reason: a single structure keeps every email consistent and testable,
+avoids duplicated HTML, guarantees security and expiry information even in
+customized templates, and lets the administration preview exactly what is sent.

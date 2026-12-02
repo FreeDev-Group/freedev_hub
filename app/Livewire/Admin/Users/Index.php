@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Admin\Users;
 
+use App\Actions\Users\ResendInvitation;
 use App\Actions\Users\SetUserActiveStatus;
+use App\Enums\AccountStatus;
 use App\Enums\Role;
 use App\Livewire\Concerns\WithSorting;
 use App\Models\Cohort;
@@ -85,6 +87,18 @@ class Index extends Component
         Flux::toast(__(':name has been reactivated.', ['name' => $user->name]), variant: 'success');
     }
 
+    public function resendInvitation(int $userId, ResendInvitation $action): void
+    {
+        $this->resetErrorBag();
+
+        $user = User::findOrFail($userId);
+        $this->authorize('invite', $user);
+
+        $action->handle(Auth::user(), $user);
+
+        Flux::toast(__('Invitation queued for :email. Its status updates here once the mail server accepts it.', ['email' => $user->email]), variant: 'success');
+    }
+
     public function render(): View
     {
         $users = User::query()
@@ -93,8 +107,7 @@ class Index extends Component
                 ->where('name', 'like', "%{$this->search}%")
                 ->orWhere('email', 'like', "%{$this->search}%")))
             ->when(Role::tryFrom($this->role), fn ($q, Role $role) => $q->role($role->value))
-            ->when($this->status === 'active', fn ($q) => $q->where('is_active', true))
-            ->when($this->status === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when(AccountStatus::tryFrom($this->status), fn ($q, AccountStatus $status) => $q->withAccountStatus($status))
             ->when($this->cohort !== '', fn ($q) => $q->where('cohort_id', $this->cohort))
             ->tap(fn ($q) => $this->applySorting($q, 'name'))
             ->paginate(15);
@@ -102,6 +115,7 @@ class Index extends Component
         return view('livewire.admin.users.index', [
             'users' => $users,
             'roles' => Role::cases(),
+            'statuses' => AccountStatus::cases(),
             'cohorts' => Cohort::orderBy('name')->get(['id', 'name']),
             'confirming' => $this->confirmingUserId ? User::find($this->confirmingUserId) : null,
             'filtered' => $this->search !== '' || $this->role !== '' || $this->status !== '' || $this->cohort !== '',

@@ -49,9 +49,17 @@
         <x-ui.panel :heading="__('Registration and invitations')">
             <div class="space-y-5">
                 <flux:text size="sm">{{ __('Public registration is disabled: accounts are created by administrators.') }}</flux:text>
-                <flux:checkbox wire:model="invitations_enabled" :label="__('Email a set-password link when an account is created')" :description="__('When disabled, new users use “Forgot password?” to activate their account.')" />
-                <flux:input wire:model="password_link_expiry" type="number" min="15" max="10080" :label="__('Set-password and reset link validity (minutes)')" :placeholder="(string) config('auth.passwords.users.expire')" class="sm:max-w-xs" />
-                <flux:error name="general.password_link_expiry" />
+                <flux:checkbox wire:model="invitations_enabled" :label="__('Send the invitation email automatically when an account is created')" :description="__('New accounts stay pending until the person chooses a password from the invitation. When disabled, send invitations from the Users list.')" />
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <flux:input wire:model="invitation_expiry_hours" type="number" min="1" max="168" :label="__('Invitation validity (hours)')" placeholder="24" />
+                        <flux:error name="general.invitation_expiry_hours" />
+                    </div>
+                    <div>
+                        <flux:input wire:model="password_link_expiry" type="number" min="15" max="10080" :label="__('Password reset link validity (minutes)')" :placeholder="(string) config('auth.passwords.users.expire')" />
+                        <flux:error name="general.password_link_expiry" />
+                    </div>
+                </div>
             </div>
         </x-ui.panel>
 

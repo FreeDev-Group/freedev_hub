@@ -32,9 +32,23 @@ class ConfigurationApplier
             Config::set('auth.passwords.users.expire', $expiry);
         }
 
-        if ($this->settings->get('mail.enabled')) {
-            Config::set(self::mailConfig($this->settings->values('mail') + ['mail.password' => $this->settings->get('mail.password')]));
-            app()->forgetInstance('mail.manager');
+        Config::set('auth.passwords.invitations.expire', 60 * (int) $this->settings->get('general.invitation_expiry_hours'));
+
+        // Mail configuration from .env, captured once per application and restored when SMTP settings are disabled.
+        if (config('system.environment_mail') === null) {
+            Config::set('system.environment_mail', ['mail.default' => config('mail.default'), 'mail.mailers.smtp' => config('mail.mailers.smtp'), 'mail.from' => config('mail.from')]);
+        }
+
+        $mail = $this->settings->get('mail.enabled')
+            ? self::mailConfig($this->settings->values('mail') + ['mail.password' => $this->settings->get('mail.password')])
+            : config('system.environment_mail');
+
+        if (collect($mail)->contains(fn ($value, $key) => config($key) !== $value)) {
+            Config::set($mail);
+            // Mailers already built (e.g. by a queue worker) keep their transport: rebuild them from the new config.
+            if (app()->resolved('mail.manager') && method_exists(app('mail.manager'), 'forgetMailers')) {
+                app('mail.manager')->forgetMailers();
+            }
             app()->forgetInstance('mailer');
         }
     }

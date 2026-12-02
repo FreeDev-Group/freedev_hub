@@ -28,6 +28,8 @@ class General extends Component
 
     public string $password_link_expiry = '';
 
+    public string $invitation_expiry_hours = '24';
+
     public bool $maintenance_enabled = false;
 
     public string $maintenance_message = '';
@@ -50,6 +52,7 @@ class General extends Component
         $this->timezone = (string) $v['general.timezone'];
         $this->invitations_enabled = (bool) $v['general.invitations_enabled'];
         $this->password_link_expiry = (string) $v['general.password_link_expiry'];
+        $this->invitation_expiry_hours = (string) $v['general.invitation_expiry_hours'];
         $this->maintenance_enabled = (bool) $v['general.maintenance_enabled'];
         $this->maintenance_message = (string) $v['general.maintenance_message'];
         $this->reset('logo', 'remove_logo');
@@ -69,6 +72,7 @@ class General extends Component
             'general.timezone' => $this->timezone ?: null,
             'general.invitations_enabled' => $this->invitations_enabled,
             'general.password_link_expiry' => $this->password_link_expiry === '' ? null : $this->password_link_expiry,
+            'general.invitation_expiry_hours' => $this->invitation_expiry_hours === '' ? null : $this->invitation_expiry_hours,
             'general.maintenance_enabled' => $this->maintenance_enabled,
             'general.maintenance_message' => $this->maintenance_message ?: null,
         ], $this->logo, $this->remove_logo);

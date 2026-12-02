@@ -28,9 +28,10 @@ class ManageSuperAdmins
         ])->validate();
 
         $user = DB::transaction(function () use ($data) {
-            $user = User::create([
+            // Super administrators keep their own provisioning (set-password link); not the invitation workflow.
+            $user = User::forceCreate([
                 'name' => $data['name'], 'email' => $data['email'], 'locale' => Locale::English->value,
-                'password' => Str::password(32), 'is_active' => true,
+                'password' => Str::password(32), 'is_active' => true, 'activated_at' => now(),
             ]);
             $user->syncRoles([Role::SuperAdmin->value]);
 

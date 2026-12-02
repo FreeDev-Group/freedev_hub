@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\NotificationType;
 use App\Enums\ProjectRole;
 use App\Enums\ReviewDecision;
+use App\Mail\Design\TransactionalEmails;
 use App\Models\Contracts\Reviewable;
 use App\Models\ProjectEvaluation;
 use App\Models\Review;
@@ -16,6 +17,7 @@ use App\Notifications\WorkflowNotification;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Localizable;
 
 /**
@@ -29,7 +31,7 @@ class Notifier
 
     /**
      * @param  iterable<User>|User  $recipients
-     * @param  Closure(User): array{0: string, 1: string}  $message  returns [title, body]
+     * @param  Closure(User): array  $message  returns [title, body] or [title, body, email details, email status]
      */
     public function send(iterable|User $recipients, NotificationType $kind, Closure $message, string $url, ?string $subject = null, ?User $actor = null): void
     {
@@ -39,8 +41,8 @@ class Notifier
 
         DB::afterCommit(function () use ($recipients, $kind, $message, $url, $subject) {
             foreach ($recipients as $user) {
-                [$title, $body] = $this->withLocale($user->locale ?: config('app.locale'), fn () => $message($user));
-                $user->notify(new WorkflowNotification($kind, $title, $body, $url, $subject));
+                $built = $this->withLocale($user->locale ?: config('app.locale'), fn () => $message($user));
+                $user->notify(new WorkflowNotification($kind, $built[0], $built[1], $url, $subject, $built[2] ?? [], $built[3] ?? null));
             }
         });
     }
@@ -51,7 +53,11 @@ class Notifier
     public function taskAssigned(Task $task, iterable $assignees, User $actor): void
     {
         $this->send($assignees, NotificationType::TaskAssigned,
-            fn () => [__('New task: :title', ['title' => $task->title]), __('You were assigned to ":title" in :project.', ['title' => $task->title, 'project' => $task->project->name])],
+            fn () => [
+                __('New task: :title', ['title' => $task->title]),
+                __('You were assigned to ":title" in :project.', ['title' => $task->title, 'project' => $task->project->name]),
+                [__('Task') => $task->title, __('Project') => $task->project->name, __('Priority') => $task->priority?->label(), __('Due date') => TransactionalEmails::date($task->due_on), __('Assigned by') => $actor->name],
+            ],
             route('projects.show', ['project' => $task->project_id, 'task' => $task->id]), "task:{$task->id}", $actor);
     }
 
@@ -72,6 +78,9 @@ class Notifier
                 $assignments->count() === 1
                     ? __(':mentor assigned you ":title".', ['mentor' => $actor->name, 'title' => $first->training->title])
                     : __(':mentor assigned you :count trainings.', ['mentor' => $actor->name, 'count' => $assignments->count()]),
+                $assignments->count() === 1
+                    ? [__('Training') => $first->training->title, __('Due date') => TransactionalEmails::date($first->due_on), __('Assigned by') => $actor->name]
+                    : [__('Trainings') => (string) $assignments->count(), __('Assigned by') => $actor->name],
             ],
             route('trainings.index', ['tab' => 'mine']), "training_assignment:{$first->id}", $actor);
     }
@@ -79,7 +88,12 @@ class Notifier
     public function workSubmitted(Submission $submission, Reviewable $work, User $submitter): void
     {
         $this->send($this->reviewersFor($work), NotificationType::WorkSubmitted,
-            fn () => [__('Review requested: :title', ['title' => $work->reviewTitle()]), __(':name submitted work for review (:context).', ['name' => $submitter->name, 'context' => $work->reviewContext()])],
+            fn () => [
+                __('Review requested: :title', ['title' => $work->reviewTitle()]),
+                __(':name submitted work for review (:context).', ['name' => $submitter->name, 'context' => $work->reviewContext()]),
+                [__('Work') => $work->reviewTitle(), __('Context') => $work->reviewContext(), __('Submitted by') => $submitter->name],
+                ['label' => __('Pending review'), 'tone' => 'info'],
+            ],
             route('reviews.show', $submission), "submission:{$submission->id}", $submitter);
     }
 
@@ -92,6 +106,8 @@ class Notifier
             fn () => [
                 $approved ? __('Validated: :title', ['title' => $work->reviewTitle()]) : __('Changes requested: :title', ['title' => $work->reviewTitle()]),
                 $approved ? __(':name validated your work.', ['name' => $reviewer->name]) : __(':name asked for changes to your work.', ['name' => $reviewer->name]),
+                [__('Work') => $work->reviewTitle(), __('Reviewer') => $reviewer->name, __('Feedback') => Str::limit((string) $review->feedback, 600)],
+                $approved ? ['label' => __('Validated'), 'tone' => 'success'] : ['label' => __('Changes requested'), 'tone' => 'warning'],
             ],
             $work->workspaceUrl(), "submission:{$submission->id}", $reviewer);
     }
@@ -99,7 +115,12 @@ class Notifier
     public function evaluationPublished(ProjectEvaluation $evaluation, User $actor): void
     {
         $this->send($evaluation->mentee, NotificationType::EvaluationPublished,
-            fn () => [__('Evaluation published: :project', ['project' => $evaluation->project->name]), __('Your evaluation for :project is available.', ['project' => $evaluation->project->name])],
+            fn () => [
+                __('Evaluation published: :project', ['project' => $evaluation->project->name]),
+                __('Your evaluation for :project is available.', ['project' => $evaluation->project->name]),
+                [__('Project') => $evaluation->project->name],
+                ['label' => __('Published'), 'tone' => 'success'],
+            ],
             route('evaluations.show', $evaluation), "evaluation:{$evaluation->id}", $actor);
     }
 

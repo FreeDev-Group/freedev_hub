@@ -27,6 +27,19 @@ enum NotificationType: string
         };
     }
 
+    /** Singular label shown above the email heading. */
+    public function emailLabel(): string
+    {
+        return match ($this) {
+            self::TaskAssigned => __('Task assignment'),
+            self::TrainingAssigned => __('Training assignment'),
+            self::WorkSubmitted => __('Review request'),
+            self::SubmissionReviewed => __('Review decision'),
+            self::EvaluationPublished => __('Project evaluation'),
+            self::DeadlineReminder => __('Deadline reminder'),
+        };
+    }
+
     public function description(): string
     {
         return match ($this) {

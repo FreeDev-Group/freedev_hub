@@ -99,6 +99,15 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        // Account invitations: separate tokens so a "forgot password" request never replaces or
+        // consumes an invitation. Expiry (minutes) is overridden by general.invitation_expiry_hours.
+        'invitations' => [
+            'provider' => 'users',
+            'table' => 'user_invitation_tokens',
+            'expire' => 1440,
+            'throttle' => 0,
+        ],
     ],
 
     /*

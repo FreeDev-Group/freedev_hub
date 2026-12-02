@@ -4,6 +4,7 @@ namespace App\Actions\Notifications;
 
 use App\Enums\NotificationType;
 use App\Enums\WorkStatus;
+use App\Mail\Design\TransactionalEmails;
 use App\Models\Task;
 use App\Models\TrainingAssignment;
 use App\Models\User;
@@ -28,14 +29,24 @@ class SendDeadlineReminders
         Task::whereDate('due_on', $dueOn)->whereIn('status', $open)->with(['assignees', 'project:id,name'])->each(function (Task $task) use ($dueOn, &$sent) {
             foreach ($task->assignees as $user) {
                 $sent += $this->remind($user, "deadline:task:{$task->id}:{$dueOn}",
-                    fn () => [__('Due tomorrow: :title', ['title' => $task->title]), __('The task ":title" in :project is due tomorrow.', ['title' => $task->title, 'project' => $task->project->name])],
+                    fn () => [
+                        __('Due tomorrow: :title', ['title' => $task->title]),
+                        __('The task ":title" in :project is due tomorrow.', ['title' => $task->title, 'project' => $task->project->name]),
+                        [__('Task') => $task->title, __('Project') => $task->project->name, __('Due date') => TransactionalEmails::date($task->due_on)],
+                        ['label' => __('Due tomorrow'), 'tone' => 'warning'],
+                    ],
                     route('projects.show', ['project' => $task->project_id, 'task' => $task->id]));
             }
         });
 
         TrainingAssignment::whereDate('due_on', $dueOn)->whereIn('status', $open)->with(['mentee', 'training:id,title'])->each(function (TrainingAssignment $assignment) use ($dueOn, &$sent) {
             $sent += $this->remind($assignment->mentee, "deadline:training_assignment:{$assignment->id}:{$dueOn}",
-                fn () => [__('Due tomorrow: :title', ['title' => $assignment->training->title]), __('The training ":title" is due tomorrow.', ['title' => $assignment->training->title])],
+                fn () => [
+                    __('Due tomorrow: :title', ['title' => $assignment->training->title]),
+                    __('The training ":title" is due tomorrow.', ['title' => $assignment->training->title]),
+                    [__('Training') => $assignment->training->title, __('Due date') => TransactionalEmails::date($assignment->due_on)],
+                    ['label' => __('Due tomorrow'), 'tone' => 'warning'],
+                ],
                 route('trainings.index', ['tab' => 'mine']));
         });
 

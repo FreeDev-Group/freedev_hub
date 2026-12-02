@@ -38,6 +38,12 @@ class FortifyServiceProvider extends ServiceProvider
                 ]);
             }
 
+            if ($user->isPendingActivation()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => __('This account is not activated yet. Use the link in your invitation email or ask an administrator for a new one.'),
+                ]);
+            }
+
             return $user;
         });
 

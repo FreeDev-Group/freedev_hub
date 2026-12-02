@@ -538,6 +538,81 @@ an indicator and is never read by progression, reviews or evaluations.
 - Production fix: redeploy (new release caches are built with the current
   key), or `config:cache` + `route:cache` in `current/` (docs/DEPLOYMENT.md §7).
 
+### User invitation and account activation (2026-12-02)
+
+- Applies to administrator, mentor and mentee accounts created in Users.
+  Super administrators keep their own provisioning (CLI or System → Security,
+  set-password link) and mandatory 2FA; they do not manage organizational users.
+- New accounts stay **pending** (`users.activated_at` null) until the person
+  chooses a password from the invitation; no password is ever emailed. Pending
+  accounts cannot sign in, and "Forgot password?" sends nothing for them.
+- Tokens: dedicated `invitations` password broker (`user_invitation_tokens`,
+  hashed, single-use, expiring), so password resets never replace or consume an
+  invitation. Validity: `general.invitation_expiry_hours` (default 24, 1–168),
+  System → General. Resending issues a new link and invalidates the previous one.
+- Delivery: `SendUserInvitation` (database queue, after commit, 3 tries with
+  60 s / 300 s backoff). The token is created at send time (never in the job
+  payload or logs), the mail is sent in the recipient's locale, and success is
+  recorded only when the SMTP server accepts it. Failures (sanitized, no
+  credentials) set "Email delivery failed" and are written to the delivery
+  history and audit log. A `log`/`array` mailer is reported as a failure, never
+  as delivered; other messages sent through it are logged as "Not delivered".
+- Workers re-read System → Mail settings before each invitation; the mail
+  configuration is rebuilt only when it changed (and restored from `.env` when
+  SMTP is disabled).
+- Email: branded HTML + text (`App\Mail\UserInvitation`) with name, role,
+  welcome text, activation button, expiry date and single-use notice. Text is
+  editable per language in System → Mail (`user_invitation_en`, `_fr`).
+- Activation page `/invitation/{token}` (guest, throttled): password +
+  confirmation (Fortify password rules), then redirect to login.
+- Users list: statuses Pending activation, Active, Invitation expired, Email
+  delivery failed, Deactivated (filterable), invitation sent and activation
+  dates, Send/Resend invitation (policy `invite`, 3 per user per 15 min).
+- Migration `2026_12_05_000001`: additive; every existing account gets
+  `activated_at = created_at`, so active users are unaffected.
+- Tests: `tests/Feature/Admin/UserInvitationTest.php` (17) — all three roles,
+  activation, expired/invalid/reused links, configurable validity, resend and
+  rate limit, authorization, SMTP failure without secrets, log mailer, worker
+  settings refresh, statuses, FR/EN emails, editable template, migration of
+  existing accounts, unchanged super-admin provisioning.
+
+### Email design system (2026-12-02)
+
+- One design system for every transactional email: `App\Mail\Design\EmailContent`
+  (fluent blocks: text, button, information card, status, security/expiry/info
+  notice, fallback link, footer note) rendered by `mail.transactional` (HTML) and
+  `mail.transactional-text` (plain text) with Blade components in
+  `resources/views/components/email/` (layout, header, footer, button, card,
+  status, notice, text). Email content lives in `TransactionalEmails`.
+- Layout: 600 px centered container, tables + inline CSS, Outlook conditional
+  container and VML button, hidden preheader, mobile media query as progressive
+  enhancement, no scripts/external stylesheets, light color scheme. Logo: the
+  uploaded platform logo, else `public/images/email/logo.png` (PNG of the app
+  mark; SVG is not supported by mail clients); name always shown as text.
+  Absolute URLs from APP_URL (HTTPS in production).
+- Applied to: account invitations, password reset / set-password links
+  (including super administrators), SMTP test email (now with a plain-text
+  part), and all workflow notifications — task and training assignments, review
+  requests, review decisions (status + feedback), published evaluations and
+  deadline reminders — with information cards and status indicators. In-app
+  notification data is unchanged. There is no project-assignment email: adding
+  a project member does not notify anyone (task assignments do).
+- Language: users implement `HasLocalePreference`, so notifications and
+  mailables use the recipient's language. Editable templates now exist per
+  language (EN/FR) for invitations, password reset and the SMTP test; the
+  original `password_reset` / `test_email` keys stay the English versions, so
+  existing customizations still apply. Security, expiry, card and footer blocks
+  are added by code and cannot be removed by editing a template.
+- System → Mail: preview of every template (saved or unsaved edits) and of the
+  test email, desktop/mobile widths, plain-text version, sample data only
+  (sandboxed iframe; nothing stored or sent; links use a `preview-only` token).
+- Tests: `tests/Feature/Mail/EmailDesignSystemTest.php` (15): structure and
+  client compatibility of every email type, HTTPS links/images, uploaded logo,
+  EN/FR invitation, reset and review emails, multipart test email without
+  credentials, mandatory notices in customized templates, legacy customizations,
+  preview without side effects, access control, tokens absent from audit
+  log/delivery history/application log.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -568,6 +643,8 @@ an indicator and is never read by progression, reviews or evaluations.
   check and connection. Only super admins (2FA, re-authenticated) can set it.
 - Delivery history records messages handed to the mail server, not final
   inbox delivery (no bounce/webhook tracking).
+- Invitation links carry the token in the URL (like Laravel password reset
+  links), so it can appear in web server access logs until used or expired.
 - Laravel Boost (referenced in CLAUDE.md) was not installed: `boost:install`
   regenerates AGENTS.md and the project guidelines.
 

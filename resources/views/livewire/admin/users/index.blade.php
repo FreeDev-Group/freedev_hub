@@ -20,10 +20,11 @@
                     <flux:select.option :value="$option->id">{{ $option->name }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:select wire:model.live="status" class="sm:max-w-40" :aria-label="__('Status')">
+            <flux:select wire:model.live="status" class="sm:max-w-48" :aria-label="__('Status')">
                 <flux:select.option value="">{{ __('Any status') }}</flux:select.option>
-                <flux:select.option value="active">{{ __('Active') }}</flux:select.option>
-                <flux:select.option value="inactive">{{ __('Deactivated') }}</flux:select.option>
+                @foreach ($statuses as $option)
+                    <flux:select.option :value="$option->value">{{ $option->label() }}</flux:select.option>
+                @endforeach
             </flux:select>
             @if ($filtered)
                 <flux:button variant="ghost" size="sm" wire:click="clearFilters">{{ __('Clear filters') }}</flux:button>
@@ -47,6 +48,8 @@
                     <x-ui.table.th>{{ __('Role') }}</x-ui.table.th>
                     <x-ui.table.th>{{ __('Cohort') }}</x-ui.table.th>
                     <x-ui.table.th sortable="status" :sort-by="$sortBy" :sort-direction="$sortDirection">{{ __('Status') }}</x-ui.table.th>
+                    <x-ui.table.th class="hidden lg:table-cell">{{ __('Invitation sent') }}</x-ui.table.th>
+                    <x-ui.table.th class="hidden lg:table-cell">{{ __('Activated') }}</x-ui.table.th>
                     <x-ui.table.th align="end"><span class="sr-only">{{ __('Actions') }}</span></x-ui.table.th>
                 </x-slot:head>
 
@@ -70,11 +73,21 @@
                         </x-ui.table.td>
                         <x-ui.table.td>{{ $member->cohort?->name ?? '—' }}</x-ui.table.td>
                         <x-ui.table.td>
-                            @if ($member->is_active)
-                                <flux:badge size="sm" color="green">{{ __('Active') }}</flux:badge>
-                            @else
-                                <flux:badge size="sm" color="zinc">{{ __('Deactivated') }}</flux:badge>
+                            @php($accountStatus = $member->accountStatus())
+                            <x-ui.badge :value="$accountStatus" />
+                            @if ($accountStatus === \App\Enums\AccountStatus::DeliveryFailed && $member->invitation_error)
+                                <div class="mt-1 max-w-56 truncate text-xs text-red-600 dark:text-red-400" title="{{ $member->invitation_error }}">{{ $member->invitation_error }}</div>
+                            @elseif ($accountStatus === \App\Enums\AccountStatus::Pending && $member->invitation_expires_at)
+                                <div class="mt-1 text-xs text-zinc-500">{{ __('Expires :time', ['time' => $member->invitation_expires_at->diffForHumans()]) }}</div>
+                            @elseif ($accountStatus === \App\Enums\AccountStatus::Pending && ! $member->invitation_sent_at)
+                                <div class="mt-1 text-xs text-zinc-500">{{ __('Invitation not sent yet') }}</div>
                             @endif
+                        </x-ui.table.td>
+                        <x-ui.table.td class="hidden lg:table-cell">
+                            {{ $member->invitation_sent_at?->isoFormat('lll') ?? '—' }}
+                        </x-ui.table.td>
+                        <x-ui.table.td class="hidden lg:table-cell">
+                            {{ $member->activated_at?->isoFormat('ll') ?? '—' }}
                         </x-ui.table.td>
                         <x-ui.table.td align="end">
                             @cannot('update', $member)
@@ -87,6 +100,11 @@
                                     @if ($member->primaryRole() === \App\Enums\Role::Mentee)
                                         <flux:menu.item icon="identification" :href="route('mentees.show', $member)" wire:navigate>{{ __('View profile') }}</flux:menu.item>
                                     @endif
+                                    @can('invite', $member)
+                                        <flux:menu.item icon="envelope" wire:click="resendInvitation({{ $member->id }})">
+                                            {{ $member->invitation_sent_at || $member->invitation_failed_at ? __('Resend invitation') : __('Send invitation') }}
+                                        </flux:menu.item>
+                                    @endcan
                                     @if ($member->is_active)
                                         @can('deactivate', $member)
                                             <flux:menu.separator />

@@ -3,14 +3,14 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\Role;
+use App\Jobs\SendUserInvitation;
 use App\Livewire\Admin\Users\Form;
 use App\Livewire\Admin\Users\Index;
 use App\Models\Cohort;
 use App\Models\Mentorship;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -50,9 +50,9 @@ class UserManagementTest extends TestCase
             ->set('status', 'inactive')->assertSee('Carl Inactive')->assertDontSee('Bob Mentee');
     }
 
-    public function test_admin_creates_user_who_receives_a_set_password_link(): void
+    public function test_admin_creates_a_pending_user_who_is_invited(): void
     {
-        Notification::fake();
+        Queue::fake();
         $cohort = Cohort::factory()->create();
 
         Livewire::actingAs($this->admin)->test(Form::class)
@@ -67,7 +67,8 @@ class UserManagementTest extends TestCase
         $user = User::where('email', 'new@example.com')->firstOrFail();
         $this->assertSame(Role::Mentee, $user->primaryRole());
         $this->assertSame($cohort->id, $user->cohort_id);
-        Notification::assertSentTo($user, ResetPassword::class);
+        $this->assertTrue($user->isPendingActivation());
+        Queue::assertPushed(SendUserInvitation::class, fn ($job) => $job->user->is($user));
     }
 
     public function test_create_validates_unique_email_and_role(): void

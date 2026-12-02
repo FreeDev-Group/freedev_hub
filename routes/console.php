@@ -47,7 +47,7 @@ Artisan::command('system:create-super-admin {email} {--name=Super Administrator}
         return 1;
     }
 
-    $user = User::create(['name' => $this->option('name'), 'email' => strtolower($email), 'password' => $password, 'locale' => 'en', 'is_active' => true]);
+    $user = User::forceCreate(['name' => $this->option('name'), 'email' => strtolower($email), 'password' => $password, 'locale' => 'en', 'is_active' => true, 'activated_at' => now()]);
     $user->syncRoles([Role::SuperAdmin->value]);
     app(AuditLogger::class)->record('security.super_admin_created_cli', $user, ['email' => $user->email]);
 

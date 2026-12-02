@@ -152,8 +152,9 @@ class SettingsAndMailTest extends SystemTestCase
         $user = User::factory()->mentee()->create(['name' => 'Ada']);
         $mail = (new ResetPassword('token-123'))->toMail($user);
         $this->assertSame('Welcome to '.config('app.name'), $mail->subject);
-        $this->assertSame(['Hi Ada,'], $mail->introLines);
-        $this->assertStringContainsString('token-123', $mail->actionUrl);
+        $html = (string) $mail->render();
+        $this->assertStringContainsString('Hi Ada,', $html);
+        $this->assertStringContainsString('token-123', $html);
     }
 
     public function test_failed_test_email_is_recorded_without_secrets(): void

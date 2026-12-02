@@ -50,6 +50,19 @@ class MailTester
     }
 
     /**
+     * Why the active mailer cannot deliver (it only logs or keeps messages in memory), or null.
+     * Such messages must never be reported as delivered.
+     */
+    public static function undeliverableReason(?string $mailer = null): ?string
+    {
+        $mailer ??= (string) config('mail.default');
+
+        return in_array(config("mail.mailers.{$mailer}.transport"), ['log', 'array'], true)
+            ? __('Mail delivery is not configured: the “:mailer” mailer does not send emails. Configure SMTP in System Administration → Mail.', ['mailer' => $mailer])
+            : null;
+    }
+
+    /**
      * Removes credentials from transport error messages.
      */
     public static function sanitize(string $message, array $mail = []): string

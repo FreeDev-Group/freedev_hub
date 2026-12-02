@@ -291,6 +291,13 @@ mariadb -e "DROP DATABASE freedev_hub_restore_test"
   sessions encrypted with the old key are invalid. A two-factor setup started under the old key cannot be decrypted:
   the settings page says so and "Enable two-factor authentication" issues a new secret. A **confirmed** 2FA secret
   encrypted with an old key can only be recovered by restoring that key (add it to `APP_PREVIOUS_KEYS`).
+- **Emails** use absolute URLs built from `APP_URL` (must be `https://hub.freedev.dev`) for links and the logo
+  (`public/images/email/logo.png`, or the logo uploaded in System → General). The SMTP/Postfix/OpenDKIM setup is
+  unchanged; preview templates in System → Mail before sending a test email.
+- **Account invitations** are sent by the queue workers (`freedev-hub-worker`), so workers must be running and
+  System → Mail must point to a real SMTP server: with the `log` mailer every invitation is marked "Email delivery
+  failed" (never "sent"). Workers re-read the mail settings before each invitation. Failed invitations appear in
+  Users (status filter) and System → Mail → Delivery history; resend from the Users list once SMTP works.
 - Nginx routes `/livewire-<hash>/…` to `index.php` through an explicit regex location placed before any other regex
   location (`deploy/nginx.conf`), so a later static-asset rule cannot shadow these dynamic endpoints.
 - `APP_DEBUG=false`, `LOG_LEVEL=warning`, daily logs (14 days), `display_errors` off, encrypted secure session

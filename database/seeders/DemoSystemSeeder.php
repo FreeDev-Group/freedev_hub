@@ -18,7 +18,7 @@ class DemoSystemSeeder extends Seeder
     public function run(): void
     {
         $super = User::firstOrCreate(['email' => 'superadmin@freedev.test'], [
-            'name' => 'Sam Root', 'password' => 'password', 'locale' => 'en', 'is_active' => true,
+            'name' => 'Sam Root', 'password' => 'password', 'locale' => 'en', 'is_active' => true, 'activated_at' => now(),
         ]);
         $super->syncRoles([Role::SuperAdmin->value]);
 

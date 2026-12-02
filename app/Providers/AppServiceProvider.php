@@ -4,14 +4,15 @@ namespace App\Providers;
 
 use App\Enums\Feature;
 use App\Enums\Role;
+use App\Mail\Design\TransactionalEmails;
 use App\Models\EmailDelivery;
-use App\Models\EmailTemplate;
 use App\Models\Task;
 use App\Models\TrainingAssignment;
 use App\Models\User;
 use App\Services\System\AuditLogger;
 use App\Services\System\ConfigurationApplier;
 use App\Services\System\Features;
+use App\Services\System\MailTester;
 use App\Services\System\SystemSettings;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -19,11 +20,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Mail\Events\MessageSent;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
-use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -60,16 +59,22 @@ class AppServiceProvider extends ServiceProvider
         // Settings managed in System Administration override .env values in memory.
         $this->app->make(ConfigurationApplier::class)->apply();
 
-        ResetPassword::toMailUsing(fn (User $user, string $token) => self::templatedMail('password_reset', $user, [
-            ':url' => url(route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)),
-            ':expires' => (string) config('auth.passwords.users.expire'),
-        ], __('Set password')));
+        // Password reset / set-password links, in the recipient's language (User::preferredLocale()).
+        ResetPassword::toMailUsing(fn (User $user, string $token) => TransactionalEmails::passwordReset(
+            $user,
+            url(route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)),
+            (int) config('auth.passwords.users.expire'),
+        )->toMailMessage());
 
+        // "sent" only when a real transport accepted the message; log/array mailers deliver nothing.
         Event::listen(MessageSent::class, function (MessageSent $event) {
+            $undeliverable = MailTester::undeliverableReason();
+
             rescue(fn () => EmailDelivery::create([
                 'recipient' => mb_substr(collect($event->message->getTo())->map->getAddress()->join(', '), 0, 255),
                 'subject' => mb_substr((string) $event->message->getSubject(), 0, 255),
-                'status' => 'sent',
+                'status' => $undeliverable ? 'not_delivered' : 'sent',
+                'error' => $undeliverable ? mb_substr($undeliverable, 0, 255) : null,
                 'created_at' => now(),
             ]), report: false);
         });
@@ -79,33 +84,5 @@ class AppServiceProvider extends ServiceProvider
                 rescue(fn () => app(AuditLogger::class)->record('auth.super_admin_login', $event->user, actor: $event->user), report: false);
             }
         });
-    }
-
-    /**
-     * Builds a mail message from an editable template. Paragraphs equal to the
-     * :url placeholder become the call-to-action button.
-     *
-     * @param  array<string, string>  $replace
-     */
-    public static function templatedMail(string $key, User $user, array $replace = [], ?string $action = null): MailMessage
-    {
-        $replace += [':name' => $user->name, ':app' => (string) config('app.name')];
-        $url = $replace[':url'] ?? null;
-
-        try {
-            $content = EmailTemplate::render($key, $replace);
-        } catch (Throwable) {
-            $content = ['subject' => strtr(EmailTemplate::definitions()[$key]['subject'], $replace), 'paragraphs' => []];
-        }
-
-        $message = (new MailMessage)->subject($content['subject']);
-
-        foreach ($content['paragraphs'] as $paragraph) {
-            $url !== null && $paragraph === $url
-                ? $message->action($action ?? __('Open'), $url)
-                : $message->line($paragraph);
-        }
-
-        return $message;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationType;
+use App\Mail\Design\TransactionalEmails;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,6 +24,10 @@ class WorkflowNotification extends Notification implements ShouldQueue
         public string $body,
         public string $url,
         public ?string $subject = null,
+        /** Email only: information card rows (label => value), already translated. */
+        public array $details = [],
+        /** Email only: status indicator {label, tone}. */
+        public ?array $status = null,
     ) {
         $this->afterCommit();
     }
@@ -64,11 +69,8 @@ class WorkflowNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject($this->title)
-            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
-            ->line($this->body)
-            ->action(__('Open in :app', ['app' => config('app.name')]), $this->url)
-            ->line(__('You can change which e-mails you receive in Settings → Notifications.'));
+        // Rendered in the recipient's language (User::preferredLocale()) by the email design system.
+        return TransactionalEmails::workflow($notifiable, $this->kind, $this->title, $this->body, $this->url, $this->details, $this->status)
+            ->toMailMessage();
     }
 }

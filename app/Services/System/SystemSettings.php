@@ -41,6 +41,7 @@ class SystemSettings
                 'general.timezone' => ['type' => 'string', 'default' => null],
                 'general.invitations_enabled' => ['type' => 'bool', 'default' => true],
                 'general.password_link_expiry' => ['type' => 'int', 'default' => null],
+                'general.invitation_expiry_hours' => ['type' => 'int', 'default' => 24],
                 'general.maintenance_enabled' => ['type' => 'bool', 'default' => false],
                 'general.maintenance_message' => ['type' => 'string', 'default' => null],
             ],
@@ -71,6 +72,7 @@ class SystemSettings
                 'general.timezone' => ['nullable', 'timezone:all'],
                 'general.invitations_enabled' => ['boolean'],
                 'general.password_link_expiry' => ['nullable', 'integer', 'between:15,10080'],
+                'general.invitation_expiry_hours' => ['nullable', 'integer', 'between:1,168'],
                 'general.maintenance_enabled' => ['boolean'],
                 'general.maintenance_message' => ['nullable', 'string', 'max:500'],
             ],
@@ -207,6 +209,15 @@ class SystemSettings
                 ->orWhere(fn ($q) => $q->whereNull('value')->whereNotNull('previous_value'))
                 ->orWhere(fn ($q) => $q->whereNotNull('value')->whereNull('previous_value')))
             ->exists();
+    }
+
+    /**
+     * Forgets the values loaded by this process so the next read uses the shared cache/database.
+     * Long-running queue workers call it before sending mail, to use settings saved since they booted.
+     */
+    public function refresh(): void
+    {
+        $this->loaded = null;
     }
 
     public function flush(): void

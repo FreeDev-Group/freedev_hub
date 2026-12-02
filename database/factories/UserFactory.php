@@ -32,6 +32,7 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'locale' => 'en',
             'is_active' => true,
+            'activated_at' => now(),
             'remember_token' => Str::random(10),
         ];
     }
@@ -44,6 +45,14 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * Invited by an administrator, password not chosen yet.
+     */
+    public function pendingActivation(): static
+    {
+        return $this->state(fn (array $attributes) => ['activated_at' => null, 'password' => Str::password(32)]);
     }
 
     public function inactive(): static

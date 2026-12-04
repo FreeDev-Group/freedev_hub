@@ -411,7 +411,7 @@ class UserInvitationTest extends TestCase
 
     public function test_existing_accounts_stay_active_after_the_migration(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_05_000001_add_account_activation_to_users_table.php'])->assertSuccessful();
 
         DB::table('users')->insert(['name' => 'Legacy', 'email' => 'legacy@example.test', 'password' => Hash::make('legacy-password'), 'locale' => 'en', 'is_active' => true, 'created_at' => '2026-11-01 10:00:00', 'updated_at' => now()]);
         DB::table('users')->insert(['name' => 'Legacy Off', 'email' => 'legacy-off@example.test', 'password' => Hash::make('x'), 'locale' => 'en', 'is_active' => false, 'created_at' => '2026-11-01 10:00:00', 'updated_at' => now()]);

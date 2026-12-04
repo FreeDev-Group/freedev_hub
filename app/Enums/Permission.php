@@ -25,6 +25,8 @@ enum Permission: string
     case ManageSystem = 'system.manage';
     case ManageResources = 'resources.manage';
     case ViewResources = 'resources.view';
+    case UseAi = 'ai.use';
+    case ManageAi = 'ai.manage';
 
     /**
      * @return list<string>

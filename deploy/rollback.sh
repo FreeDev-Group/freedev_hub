@@ -51,6 +51,7 @@ ln -sfn "$TARGET" "$APP_ROOT/current.next"
 mv -Tf "$APP_ROOT/current.next" "$APP_ROOT/current"
 "$PHP_BIN" artisan queue:restart --quiet
 $SUPERVISORCTL status 'freedev-hub-worker:*' >/dev/null 2>&1 || $SUPERVISORCTL start 'freedev-hub-worker:*' >/dev/null 2>&1 || log "WARNING: queue workers are not running"
+$SUPERVISORCTL status 'freedev-hub-ai-worker:*' >/dev/null 2>&1 || $SUPERVISORCTL start 'freedev-hub-ai-worker:*' >/dev/null 2>&1 || log "WARNING: AI queue worker is not running"
 
 if curl -fsS -o /dev/null --max-time 10 --retry 5 --retry-delay 3 --resolve "$APP_URL_HOST:443:127.0.0.1" "$HEALTH_CHECK_URL"; then
     log "rolled back to $(basename "$TARGET"); health check OK"

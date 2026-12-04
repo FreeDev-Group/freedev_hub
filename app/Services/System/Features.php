@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
- * Optional module availability. Modules are enabled unless a flag disables them.
+ * Optional module availability. Without a stored flag a module uses its default (Feature::enabledByDefault).
  */
 class Features
 {
@@ -20,7 +20,7 @@ class Features
 
     public function enabled(Feature $feature): bool
     {
-        return $this->flags()[$feature->value] ?? true;
+        return $this->flags()[$feature->value] ?? $feature->enabledByDefault();
     }
 
     public function set(Feature $feature, bool $enabled, ?User $actor): void

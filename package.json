@@ -19,6 +19,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "chart.js": "^4.6.2"
+        "chart.js": "^4.6.2",
+        "highlight.js": "^11.12.0"
     }
 }

@@ -76,3 +76,93 @@ textarea:focus[data-flux-control],
 select:focus[data-flux-control] {
     @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
 }
+
+/*
+ * FreeDev AI answers (sanitized Markdown) and code highlighting (highlight.js).
+ */
+.ai-markdown {
+    @apply text-sm leading-6 break-words text-zinc-800 dark:text-zinc-200;
+}
+
+.ai-markdown > * + * {
+    @apply mt-3;
+}
+
+.ai-markdown h1,
+.ai-markdown h2,
+.ai-markdown h3,
+.ai-markdown h4 {
+    @apply mt-5 font-semibold text-zinc-900 dark:text-white;
+}
+
+.ai-markdown h1 { @apply text-lg; }
+.ai-markdown h2 { @apply text-base; }
+.ai-markdown h3,
+.ai-markdown h4 { @apply text-sm; }
+
+.ai-markdown ul { @apply list-disc space-y-1 ps-5; }
+.ai-markdown ol { @apply list-decimal space-y-1 ps-5; }
+.ai-markdown li > ul,
+.ai-markdown li > ol { @apply mt-1; }
+.ai-markdown a { @apply font-medium text-accent-content underline underline-offset-2; }
+.ai-markdown strong { @apply font-semibold text-zinc-900 dark:text-white; }
+.ai-markdown blockquote { @apply border-s-2 border-zinc-300 ps-3 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400; }
+.ai-markdown hr { @apply border-zinc-200 dark:border-zinc-800; }
+.ai-markdown table { @apply block w-full overflow-x-auto text-xs; }
+.ai-markdown th,
+.ai-markdown td { @apply border border-zinc-200 px-2 py-1 text-start dark:border-zinc-800; }
+.ai-markdown th { @apply bg-zinc-50 font-semibold dark:bg-zinc-900; }
+
+.ai-markdown :not(pre) > code {
+    @apply rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.8125rem] text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100;
+}
+
+.ai-markdown pre {
+    @apply overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900;
+}
+
+.ai-markdown pre > code {
+    @apply block overflow-x-auto p-3 font-mono text-[0.8125rem] leading-5 text-zinc-800 dark:text-zinc-200;
+}
+
+.ai-code-bar {
+    @apply flex items-center justify-between border-b border-zinc-200 px-3 py-1 font-sans text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400;
+}
+
+.ai-code-copy {
+    @apply rounded px-1.5 py-0.5 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white;
+}
+
+.ai-streaming > :last-child::after {
+    content: '▍';
+    @apply ms-0.5 animate-pulse text-zinc-400;
+}
+
+.ai-typing {
+    @apply inline-flex gap-1;
+}
+
+.ai-typing span {
+    @apply size-1.5 animate-bounce rounded-full bg-zinc-400;
+}
+
+.ai-typing span:nth-child(2) { animation-delay: 0.15s; }
+.ai-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-typing span,
+    .ai-streaming > :last-child::after { animation: none; }
+}
+
+/* highlight.js tokens (GitHub-like), light and dark. */
+.hljs-comment, .hljs-quote { @apply italic text-zinc-500; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-meta .hljs-keyword { @apply text-rose-600 dark:text-rose-400; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta .hljs-string { @apply text-emerald-700 dark:text-emerald-400; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_ { @apply text-blue-700 dark:text-blue-300; }
+.hljs-title, .hljs-title.function_, .hljs-section { @apply text-violet-700 dark:text-violet-300; }
+.hljs-title.class_, .hljs-built_in, .hljs-name, .hljs-selector-id, .hljs-selector-class { @apply text-amber-700 dark:text-amber-300; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-template-variable, .hljs-params { @apply text-sky-700 dark:text-sky-300; }
+.hljs-deletion { @apply text-red-700 dark:text-red-400; }
+.hljs-meta { @apply text-zinc-500; }
+.hljs-emphasis { @apply italic; }
+.hljs-strong { @apply font-semibold; }

@@ -44,6 +44,7 @@ enum Role: string implements HasBadge
                 Permission::ManageSystem,
                 Permission::ManageResources,
                 Permission::ViewResources,
+                Permission::ManageAi,
             ],
             self::Admin => [
                 Permission::ViewResources,
@@ -58,6 +59,7 @@ enum Role: string implements HasBadge
                 Permission::ViewAllProjects,
                 Permission::ManageEvaluationTemplates,
                 Permission::ViewPlatformAnalytics,
+                Permission::UseAi,
             ],
             self::Mentor => [
                 Permission::ViewResources,
@@ -69,6 +71,7 @@ enum Role: string implements HasBadge
                 Permission::ReviewSubmissions,
                 Permission::AssessCompetencies,
                 Permission::EvaluateMentees,
+                Permission::UseAi,
             ],
             self::Mentee => [
                 Permission::ViewResources,
@@ -76,6 +79,7 @@ enum Role: string implements HasBadge
                 Permission::ViewTrainingCatalog,
                 Permission::ViewProjects,
                 Permission::ViewOwnProgress,
+                Permission::UseAi,
             ],
         };
     }

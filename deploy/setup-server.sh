@@ -165,10 +165,13 @@ log "Cron (/etc/cron.d/freedev-hub) and Supervisor"
 install -m 644 -o root -g root "$SRC/deploy/crontab" /etc/cron.d/freedev-hub
 install -m 644 -o root -g root "$SRC/deploy/supervisor-worker.conf" /etc/supervisor/conf.d/freedev-hub-worker.conf
 supervisorctl reread >/dev/null
-supervisorctl update freedev-hub-worker >/dev/null 2>&1 || supervisorctl add freedev-hub-worker >/dev/null 2>&1 || true
-# Before the first release the workers cannot start; deploy.sh starts them (restricted sudo).
-[[ -e "$APP_ROOT/current" ]] || supervisorctl stop 'freedev-hub-worker:*' >/dev/null 2>&1 || true
-supervisorctl status 'freedev-hub-worker:*' || true
+# Queue workers and the FreeDev AI worker (dedicated `ai` queue); other Supervisor programs are untouched.
+for program in freedev-hub-worker freedev-hub-ai-worker; do
+    supervisorctl update "$program" >/dev/null 2>&1 || supervisorctl add "$program" >/dev/null 2>&1 || true
+    # Before the first release the workers cannot start; deploy.sh starts them (restricted sudo).
+    [[ -e "$APP_ROOT/current" ]] || supervisorctl stop "$program:*" >/dev/null 2>&1 || true
+    supervisorctl status "$program:*" || true
+done
 
 log "Done — now run the preflight as $DEPLOY_USER:"
 echo "  sudo -u $DEPLOY_USER bash -s -- --check < $SRC/deploy/deploy.sh"

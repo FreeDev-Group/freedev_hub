@@ -5,6 +5,7 @@ namespace App\Services\System;
 use App\Enums\Locale;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Services\AI\AIProviderManager;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -55,6 +56,19 @@ class SystemSettings
                 'mail.from_address' => ['type' => 'string', 'default' => null],
                 'mail.from_name' => ['type' => 'string', 'default' => null],
             ],
+            // FreeDev AI runtime settings; defaults from config/ai.php (AISettings).
+            'ai' => [
+                'ai.provider' => ['type' => 'string', 'default' => config('ai.provider')],
+                'ai.models' => ['type' => 'string', 'default' => config('ai.models')],
+                'ai.default_model' => ['type' => 'string', 'default' => config('ai.model')],
+                'ai.timeout' => ['type' => 'int', 'default' => config('ai.timeout')],
+                'ai.context_length' => ['type' => 'int', 'default' => config('ai.context_length')],
+                'ai.max_output' => ['type' => 'int', 'default' => config('ai.max_tokens')],
+                'ai.daily_user_limit' => ['type' => 'int', 'default' => config('ai.daily_user_limit')],
+                'ai.max_concurrent' => ['type' => 'int', 'default' => config('ai.max_concurrent')],
+                'ai.retention_days' => ['type' => 'int', 'default' => config('ai.retention_days')],
+                'ai.system_prompt' => ['type' => 'string', 'default' => null],
+            ],
         ];
     }
 
@@ -85,6 +99,19 @@ class SystemSettings
                 'mail.password' => ['nullable', 'string', 'max:255'],
                 'mail.from_address' => ['required_if:mail.enabled,true', 'nullable', 'email', 'max:255'],
                 'mail.from_name' => ['nullable', 'string', 'max:120'],
+            ],
+            'ai' => [
+                'ai.provider' => ['required', Rule::in(AIProviderManager::names())],
+                'ai.models' => ['required', 'array', 'min:1', 'max:20'],
+                'ai.models.*' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9._:\/-]+$/', 'distinct'],
+                'ai.default_model' => ['required', 'string', 'in_array:ai.models.*'],
+                'ai.timeout' => ['required', 'integer', 'between:30,'.config('ai.max_timeout')],
+                'ai.context_length' => ['required', 'integer', 'between:512,32768'],
+                'ai.max_output' => ['required', 'integer', 'between:32,4096', 'lt:ai.context_length'],
+                'ai.daily_user_limit' => ['required', 'integer', 'between:0,1000'],
+                'ai.max_concurrent' => ['required', 'integer', 'between:1,8'],
+                'ai.retention_days' => ['required', 'integer', 'between:0,3650'],
+                'ai.system_prompt' => ['nullable', 'string', 'max:6000'],
             ],
         };
     }

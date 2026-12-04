@@ -15,6 +15,7 @@ use App\Livewire\Admin\Mentorships\Index as MentorshipIndex;
 use App\Livewire\Admin\Skills\Index as SkillIndex;
 use App\Livewire\Admin\Users\Form as UserForm;
 use App\Livewire\Admin\Users\Index as UserIndex;
+use App\Livewire\AI\Chat as AiChat;
 use App\Livewire\Calendar\Index as CalendarIndex;
 use App\Livewire\Evaluations\Index as EvaluationIndex;
 use App\Livewire\Evaluations\Show as EvaluationShow;
@@ -89,6 +90,9 @@ Route::middleware('auth')->group(function () {
         Route::get('resources/{resource}/file', ResourceFileController::class)->name('resources.file');
     });
 
+    // FreeDev AI (private conversations; AiConversationPolicy, module off unless enabled).
+    Route::get('ai/{conversation?}', AiChat::class)->middleware('feature:ai_assistant')->name('ai.index');
+
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('users', UserIndex::class)->name('users.index');
         Route::get('users/create', UserForm::class)->name('users.create');
@@ -123,6 +127,7 @@ Route::middleware('auth')->group(function () {
             Route::get('integrations', System\Integrations::class)->name('integrations');
             Route::get('resources', System\Resources::class)->name('resources');
             Route::get('features', System\Features::class)->name('features');
+            Route::get('ai', System\Ai::class)->name('ai');
             Route::get('health', System\Health::class)->name('health');
             Route::get('security', System\Security::class)->name('security');
             Route::get('audit', System\AuditLog::class)->name('audit');

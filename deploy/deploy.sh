@@ -23,6 +23,8 @@ PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"
 COMPOSER_BIN="${COMPOSER_BIN:-/usr/local/bin/composer-freedev}"
 SUPERVISORCTL="${SUPERVISORCTL:-sudo -n /usr/bin/supervisorctl}"
 WORKERS="freedev-hub-worker:*"
+# FreeDev AI generations (dedicated queue). Optional: a missing AI worker only warns.
+AI_WORKERS="freedev-hub-ai-worker:*"
 REPO="$APP_ROOT/repository"
 SHARED="$APP_ROOT/shared"
 RELEASES="$APP_ROOT/releases"
@@ -44,20 +46,25 @@ app_key_problem() {
         if (strlen($d) !== 32) { echo "APP_KEY decodes to ".strlen($d)." bytes; AES-256-CBC requires 32"; exit(1); }'
 }
 
-# Queue workers: graceful restart through the cache, then make sure Supervisor runs them
-# (sudoers allows only status/start/stop/restart of this program group, see deploy/sudoers).
+# Queue workers: graceful restart through the cache (every worker, the AI worker included, exits after its
+# current job and Supervisor restarts it from the new `current`), then make sure Supervisor runs them
+# (sudoers allows only status/start/stop/restart of these program groups, see deploy/sudoers).
 ensure_workers() {
     "$PHP_BIN" artisan queue:restart --quiet
-    if ! $SUPERVISORCTL status "$WORKERS" >/dev/null 2>&1; then
-        $SUPERVISORCTL start "$WORKERS" >/dev/null 2>&1 || true
-        sleep 3
-    fi
-    if $SUPERVISORCTL status "$WORKERS" >/dev/null 2>&1; then
-        log "queue workers running"
-    else
-        echo "::warning::Queue workers are not running: check 'supervisorctl status $WORKERS' and /etc/sudoers.d/freedev-hub"
-        log "WARNING: queue workers are not running"
-    fi
+    local group label
+    for group in "$WORKERS" "$AI_WORKERS"; do
+        [[ "$group" == "$AI_WORKERS" ]] && label="AI queue worker" || label="queue workers"
+        if ! $SUPERVISORCTL status "$group" >/dev/null 2>&1; then
+            $SUPERVISORCTL start "$group" >/dev/null 2>&1 || true
+            sleep 3
+        fi
+        if $SUPERVISORCTL status "$group" >/dev/null 2>&1; then
+            log "$label running"
+        else
+            echo "::warning::$label not running: check 'supervisorctl status $group' and /etc/sudoers.d/freedev-hub (re-run deploy/setup-server.sh as root to install it)"
+            log "WARNING: $label not running"
+        fi
+    done
 }
 
 preflight() {
@@ -113,6 +120,12 @@ preflight() {
     sudo -n -l /usr/bin/supervisorctl status "$WORKERS" >/dev/null 2>&1 \
         && ok "restricted sudo for queue workers" || ko "sudoers rule missing (deploy/sudoers -> /etc/sudoers.d/freedev-hub)"
     $SUPERVISORCTL status "$WORKERS" >/dev/null 2>&1 && ok "queue workers running" || info "queue workers not running (started by the first deployment)"
+    # FreeDev AI worker: optional until deploy/setup-server.sh installed it (the module is off by default).
+    if sudo -n -l /usr/bin/supervisorctl status "$AI_WORKERS" >/dev/null 2>&1; then
+        $SUPERVISORCTL status "$AI_WORKERS" >/dev/null 2>&1 && ok "AI queue worker running" || info "AI queue worker not running (started by the next deployment)"
+    else
+        info "AI queue worker not installed: re-run deploy/setup-server.sh as root before enabling FreeDev AI"
+    fi
     if curl -fsS -o /dev/null --max-time 10 --resolve "$APP_URL_HOST:443:127.0.0.1" "$HEALTH_CHECK_URL"; then
         ok "local HTTPS health check (/up)"
         # Livewire endpoints of the live release (hashed from APP_KEY; stale after a key change without re-caching).

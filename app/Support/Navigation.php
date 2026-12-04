@@ -33,6 +33,7 @@ class Navigation
                 self::item('Weekly reports', 'reports.index', 'document-text', Permission::SubmitWork, feature: Feature::WeeklyReports),
                 self::item('My progress', 'progress.show', 'chart-bar', Permission::ViewOwnProgress),
                 self::item('Resource Center', 'resources.index', 'book-open', Permission::ViewResources, 'resources.*', Feature::ResourceCenter),
+                self::item('FreeDev AI', 'ai.index', 'sparkles', Permission::UseAi, 'ai.*', Feature::AiAssistant),
             ],
             'Mentoring' => [
                 self::item('Mentees', 'mentees.index', 'user-group', Permission::ManageMentees, 'mentees.*'),
@@ -45,6 +46,7 @@ class Navigation
                 self::item('Integrations', 'system.integrations', 'puzzle-piece', Permission::ManageSystem),
                 self::item('Resources', 'system.resources', 'book-open', Permission::ManageResources),
                 self::item('Feature management', 'system.features', 'adjustments-vertical', Permission::ManageSystem),
+                self::item('Artificial Intelligence', 'system.ai', 'cpu-chip', Permission::ManageAi),
                 self::item('System health', 'system.health', 'heart', Permission::ManageSystem),
                 self::item('Security', 'system.security', 'shield-check', Permission::ManageSystem),
                 self::item('Audit log', 'system.audit', 'clipboard-document-list', Permission::ManageSystem),

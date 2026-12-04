@@ -6,6 +6,7 @@ use App\Jobs\SyncGitHubRepository;
 use App\Models\GitHubSyncRun;
 use App\Models\Repository;
 use App\Models\User;
+use App\Services\AI\AIChatService;
 use App\Services\GitHub\GitHubClient;
 use App\Services\System\AuditLogger;
 use App\Services\System\EncryptionKeyValidator;
@@ -116,3 +117,13 @@ Artisan::command('github:sync {--repository=* : Repository ids (default: all lin
 })->purpose('Queue GitHub reconciliation for linked repositories');
 
 Schedule::command('github:sync')->hourly()->withoutOverlapping();
+
+Artisan::command('ai:maintenance', function (AIChatService $chat) {
+    // Answers left pending by a stopped worker, then retention (conversations and usage statistics).
+    $recovered = $chat->recoverStale();
+    $pruned = $chat->prune();
+
+    $this->info("{$recovered} stale answer(s) failed; {$pruned['conversations']} conversation(s) and {$pruned['usage_logs']} usage log(s) pruned.");
+})->purpose('Recover stale FreeDev AI generations and apply data retention');
+
+Schedule::command('ai:maintenance')->everyFiveMinutes()->withoutOverlapping();

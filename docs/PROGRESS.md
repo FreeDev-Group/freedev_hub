@@ -613,6 +613,41 @@ an indicator and is never read by progression, reviews or evaluations.
   preview without side effects, access control, tokens absent from audit
   log/delivery history/application log.
 
+### FreeDev AI assistant (2026-12-04)
+
+Off by default (`AI_ENABLED=false`); mentorship, validation and evaluation rules are unchanged and the
+assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027.
+
+- Provider layer: `AIProviderInterface`, `OllamaProvider` (Laravel HTTP client, NDJSON streaming from
+  `/api/chat`, `think: false`, `num_predict`/`num_ctx`, stable error codes, host allowlist, no redirects),
+  `AIProviderManager` (Groq/Gemini/OpenAI can be added without touching the chat), `AIChatService`,
+  `AIUsageService`, `AISettings`, `AIPrompt` (pedagogical tutor prompt, user's language).
+- Chat (`/ai`, sidebar "FreeDev AI", `ai.use` for administrators, mentors and mentees): conversation history,
+  new/rename/delete/delete all (confirmation dialogs), suggested prompts, progressive rendering (1 s polling
+  while pending), queue position and thinking indicators, stop, retry (last answer), copy answer, sanitized
+  Markdown (`Support\Markdown`) with highlight.js and copy-code buttons, model picker, remaining daily quota,
+  responsive (mobile history flyout), light/dark, French.
+- Generation: `GenerateAiResponse` on the dedicated `ai` connection/queue (retry_after 900 s > max job 660 s),
+  unique per message, cache-lock slots (1 by default), partial output saved every 0.5 s, cancellation at the
+  next chunk, timeouts, conditional state transitions (no duplicate generation), context bounded by the
+  context length (10 messages max), secrets redacted. `ai:maintenance` (every 5 min) fails stale answers and
+  applies retention (conversations 90 days, usage 365 days).
+- Limits: 4,000 characters, 6 requests/min, 20/day (failed requests not counted), one pending answer per user.
+- Data: `ai_conversations`, `ai_messages`, `ai_usage_logs` (no content); owner-only `AiConversationPolicy`.
+- System → Artificial Intelligence (`ai.manage`, super administrators, 2FA + recent password): enable/disable
+  (Feature management `ai_assistant`, default from `AI_ENABLED`), provider, available/default models, timeout,
+  context length, output tokens, daily limit, concurrency, retention, system prompt (audited, revertible);
+  Test AI connection (version, installed models, default model check; not part of System → Health); usage
+  (requests, successful/failed/stopped, average time, tokens, pending) per period. Endpoint is read-only.
+- Deployment: Supervisor program `freedev-hub-ai-worker` (1 process) in `deploy/supervisor-worker.conf`,
+  sudoers entries, `deploy.sh` (restart + warning if missing; preflight info), `rollback.sh`,
+  `setup-server.sh`; `.env.example` / `.env.production.example` AI section. `/up` does not depend on Ollama.
+- Dependency: `highlight.js` 11 (core + 23 languages). Fix: an invitation migration test rolled back "the last
+  migration" and now targets its own file.
+- Tests: `tests/Feature/AI` (55, HTTP fakes, no Ollama), `tests/e2e/ai-chat.spec.js` (3, real `ai` worker +
+  `tests/e2e/fake-ollama.php`): streaming, XSS-safe rendering, code copy, stop/retry, mobile, dark mode.
+- Not verified against the real production Ollama (no access from development).
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -645,6 +680,9 @@ an indicator and is never read by progression, reviews or evaluations.
   inbox delivery (no bounce/webhook tracking).
 - Invitation links carry the token in the URL (like Laravel password reset
   links), so it can appear in web server access logs until used or expired.
+- FreeDev AI uses polling (1 request/s per open chat with a pending answer); fine for the expected load, switch
+  to SSE/broadcasting if many users chat at once. Token estimates for the context budget are approximate
+  (4 characters per token). Ollama's own concurrency (1) caps "Maximum concurrent generations".
 - Laravel Boost (referenced in CLAUDE.md) was not installed: `boost:install`
   regenerates AGENTS.md and the project guidelines.
 
@@ -663,3 +701,5 @@ an indicator and is never read by progression, reviews or evaluations.
 5. Create and install the GitHub App, then verify webhooks, OAuth linking and a
    manual sync on a real repository.
 6. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.
+7. FreeDev AI: as root re-run `deploy/setup-server.sh` (installs `freedev-hub-ai-worker`), deploy, run
+   System → Artificial Intelligence → Test AI connection on the server, then enable the module.

@@ -36,6 +36,12 @@ and existing crontabs are never changed.
 - Queue workers: Supervisor program `freedev-hub-worker` (2 × `www-data`). Deployments run `queue:restart`
   and `sudo -n supervisorctl start freedev-hub-worker:*`; `/etc/sudoers.d/freedev-hub` allows only
   `status|start|stop|restart freedev-hub-worker:*` (literal argument, no wildcard).
+- FreeDev AI worker: Supervisor program `freedev-hub-ai-worker` (1 × `www-data`, same file
+  `/etc/supervisor/conf.d/freedev-hub-worker.conf`) processes only the `ai` queue connection, so slow local-model
+  generations never delay e-mails. `queue:restart` restarts it too (after its current answer, `stopwaitsecs=700`);
+  the sudoers file allows the same four commands for `freedev-hub-ai-worker:*`. It is optional for deployments
+  (warning only) and idle while the module is off. Ollama (`127.0.0.1:11434`, installed separately) is never
+  modified by these scripts. See [AI.md](AI.md).
 - Scheduler (every minute, `www-data`) and daily backup (02:30, `freedev-deploy`): `/etc/cron.d/freedev-hub`.
 
 ## 2. Pipeline (`.github/workflows/ci.yml`)
@@ -79,6 +85,8 @@ broken. Preflight also runs it against the live release (`HEALTH_RESOLVE=127.0.0
 against an isolated production-like server (`tests/e2e/serve.sh`: own SQLite database, random `APP_KEY`,
 `APP_DEBUG=false`, cached routes). Covers password confirmation, QR code/setup key, invalid and valid TOTP codes,
 recovery codes, access to System Administration, then sign-in with a TOTP code and with a single-use recovery code.
+It also covers FreeDev AI (`tests/e2e/ai-chat.spec.js`): the server starts a fake Ollama (`tests/e2e/fake-ollama.php`)
+and a real `ai` queue worker; no model is needed in CI.
 Locally: `npm run build && npx playwright install chromium && npm run test:e2e`.
 
 ## 3. Remaining server preparation (root)
@@ -168,7 +176,7 @@ ln -sfn /etc/nginx/sites-available/freedev-hub /etc/nginx/sites-enabled/freedev-
 nginx -t && systemctl reload nginx
 install -m 644 $R/deploy/crontab /etc/cron.d/freedev-hub
 install -m 644 $R/deploy/supervisor-worker.conf /etc/supervisor/conf.d/freedev-hub-worker.conf
-supervisorctl reread && supervisorctl update freedev-hub-worker
+supervisorctl reread && supervisorctl update freedev-hub-worker freedev-hub-ai-worker
 ```
 
 For the first certificate behind Cloudflare, keep the record **DNS only** (grey cloud) or make sure
@@ -193,7 +201,9 @@ Environment **production** (secrets already configured: `PRODUCTION_SSH_HOST`, `
    cd /var/www/freedev-hub/current && /usr/bin/php8.4 artisan system:create-super-admin <email> --name="<name>"
    ```
 8. Verify: `curl -I http://hub.freedev.dev` (301 → HTTPS), `curl -I https://hub.freedev.dev` (HSTS, HTTP/2),
-   `bash current/deploy/healthcheck.sh https://hub.freedev.dev`, login, 2FA enrollment, System → Health (database, queue, scheduler, backup), `sudo supervisorctl status 'freedev-hub-worker:*'`.
+   `bash current/deploy/healthcheck.sh https://hub.freedev.dev`, login, 2FA enrollment, System → Health (database, queue, scheduler, backup), `sudo supervisorctl status 'freedev-hub-worker:*' 'freedev-hub-ai-worker:*'`.
+9. FreeDev AI (optional, off by default): System → Artificial Intelligence → Test AI connection, then Enable
+   ([AI.md §7](AI.md#7-operations)). `/up` and System → Health never depend on Ollama.
 
 ## 5. Operations (as `freedev-deploy`)
 
@@ -206,7 +216,8 @@ bash current/deploy/rollback.sh [<release-id>]                            # defa
 bash current/deploy/healthcheck.sh https://hub.freedev.dev                # /up + Livewire assets
 (cd current && /usr/bin/php8.4 artisan system:verify-livewire)            # cached routes vs. Livewire endpoints
 sudo -n /usr/bin/supervisorctl status 'freedev-hub-worker:*'
-tail -f shared/storage/logs/laravel-$(date +%F).log shared/storage/logs/worker.log
+sudo -n /usr/bin/supervisorctl status 'freedev-hub-ai-worker:*'
+tail -f shared/storage/logs/laravel-$(date +%F).log shared/storage/logs/worker.log shared/storage/logs/ai-worker.log
 ```
 
 Rollback rebuilds the target's caches from the current `.env`, switches `current`, restarts workers and checks
@@ -294,6 +305,11 @@ mariadb -e "DROP DATABASE freedev_hub_restore_test"
 - **Emails** use absolute URLs built from `APP_URL` (must be `https://hub.freedev.dev`) for links and the logo
   (`public/images/email/logo.png`, or the logo uploaded in System → General). The SMTP/Postfix/OpenDKIM setup is
   unchanged; preview templates in System → Mail before sending a test email.
+- **FreeDev AI**: Ollama must stay bound to `127.0.0.1` and port 11434 must never be opened in the firewall or
+  proxied by Nginx; Laravel is its only client. The endpoint is set only by `AI_BASE_URL` and must match
+  `AI_ALLOWED_HOSTS`. Existing servers: re-run `deploy/setup-server.sh` as root once to install the AI worker and
+  its sudoers rule (other programs, sites and data are untouched), then deploy. Keep `AI_ENABLED=false` until
+  the connection test succeeds; `AI_QUEUE_RETRY_AFTER` (900) must stay above `AI_TIMEOUT` + 60.
 - **Account invitations** are sent by the queue workers (`freedev-hub-worker`), so workers must be running and
   System → Mail must point to a real SMTP server: with the `log` mailer every invitation is marked "Email delivery
   failed" (never "sent"). Workers re-read the mail settings before each invitation. Failed invitations appear in

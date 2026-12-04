@@ -44,6 +44,17 @@ return [
             'after_commit' => false,
         ],
 
+        // FreeDev AI generations (config/ai.php): own worker and a retry_after longer than
+        // the longest job timeout (ai.max_timeout + 60 s), so a slow generation is never run twice.
+        'ai' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => env('AI_QUEUE', 'ai'),
+            'retry_after' => (int) env('AI_QUEUE_RETRY_AFTER', 900),
+            'after_commit' => true,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

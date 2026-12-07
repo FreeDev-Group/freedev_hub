@@ -657,6 +657,13 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
   passed on SQLite (70 tests, 389 assertions). MySQL/MariaDB execution remains for the existing CI
   matrix; the local Docker daemon is unavailable.
 
+### AI chat footer cleanup (2026-12-07)
+
+- Removed the disclaimer and daily request counter from the shared chat view in all locales,
+  including their footer container and spacing. Existing light/dark styles and validation errors remain.
+- Backend daily quotas, rate limiting and security are unchanged; updated the existing quota test
+  to expect the counter to be hidden. Chat tests passed (17 tests, 124 assertions); Pint passed.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and

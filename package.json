@@ -5,7 +5,14 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test:e2e": "playwright test"
+        "test:e2e": "playwright test",
+        "video:demo": "node tools/video-docs/scripts/generate.mjs",
+        "video:demo:en": "npm run video:demo -- --language en",
+        "video:demo:fr": "npm run video:demo -- --language fr",
+        "video:demo:admin": "npm run video:demo -- --scenario admin",
+        "video:demo:mentor": "npm run video:demo -- --scenario mentor",
+        "video:demo:mentee": "npm run video:demo -- --scenario mentee",
+        "video:demo:ai": "npm run video:demo -- --scenario ai"
     },
     "devDependencies": {
         "@playwright/test": "^1.65.2",

@@ -155,12 +155,6 @@
                     </div>
                 </div>
                 <flux:error name="prompt" class="mt-2" />
-                <p class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    <span>{{ __('AI answers can be wrong: check them before relying on them. Never paste passwords or secrets.') }}</span>
-                    @if ($remaining !== null)
-                        <span>{{ trans_choice(':count request left today|:count requests left today', $remaining, ['count' => $remaining]) }}</span>
-                    @endif
-                </p>
             </form>
         </div>
     </section>

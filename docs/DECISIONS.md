@@ -265,3 +265,16 @@ reliable behind Nginx without SSE/WebSocket buffering changes or a broadcast
 server; database rows make output survive reloads and give cancellation and
 retry a single source of truth. The abstractions reuse existing settings,
 feature-flag and audit mechanisms instead of a parallel configuration system.
+
+## ADR-028 — Isolated narrated documentation recordings
+
+Decision: keep video documentation in `tools/video-docs`, with a dedicated Playwright configuration,
+private SQLite/storage/cache directories, existing demo seeders, off-camera real Fortify authentication,
+local Piper narration and FFmpeg rendering. Never register demonstration routes or providers in production.
+Browser and Laravel HTTP calls fail closed outside the demo origin/local AI fixture; mail is faked.
+Narration scripts are bilingual JSON, timed from synthesized WAVs; chapters can be exported independently
+or assembled into role guides. Only validated MP4/SRT exports and non-sensitive manifests are artifacts.
+Reason: real interfaces and workflows remain demonstrable without touching production data, changing
+business rules, weakening 2FA or requiring a paid narration service. Separate manual CI keeps rendering
+failures independent of deployment. Immutable voice revisions, dependency pins and run manifests support
+reproduction without claiming byte-identical browser video.

@@ -1,0 +1,73 @@
+{
+  "introduction": {
+    "title": "Welcome to FreeDev Hub",
+    "workspace": ["FreeDev Hub connects learning, practical projects and mentor feedback in one workspace.", "This walkthrough uses fictional demonstration data only."],
+    "progress": ["Your progress card brings together validated achievements and published evaluations.", "Completing an activity is a first step; mentor review makes it official."]
+  },
+  "security": {
+    "title": "Authentication and account security",
+    "login": ["Sign in through the secure account flow.", "Credentials are entered off camera, and super administrators also verify an authenticator code."],
+    "twoFactor": ["Two-factor authentication adds a second layer of protection.", "It is mandatory for super administrators, and sensitive settings require recent password confirmation."]
+  },
+  "dashboard": {
+    "title": "The administrator workspace",
+    "overview": ["The administrator dashboard summarizes mentorship, pending reviews and project progress.", "These figures come from the demonstration database, not a live organization."],
+    "calendar": ["The calendar brings existing deadlines together.", "Use it to anticipate work across tasks, training and project milestones."]
+  },
+  "users": {
+    "title": "Managing users",
+    "directory": ["The user directory helps administrators manage accounts, roles and cohort membership.", "Account status makes pending invitations and active access easy to distinguish."],
+    "filter": ["Search narrows the directory to the person you need.", "New accounts use an invitation flow so people choose their own passwords."]
+  },
+  "mentorship": {
+    "title": "Cohorts and mentorship",
+    "cohorts": ["Cohorts organize learning groups over a defined period.", "Their status helps distinguish planned, active and completed programs."],
+    "assignments": ["Mentorship assignments connect each mentee with an accountable mentor.", "Assignment history preserves the context when that relationship changes."]
+  },
+  "projects": {
+    "title": "Projects and tasks",
+    "board": ["The project board makes work and blockers visible to the team.", "Review and validation are explicit stages, not automatic consequences of moving a task."],
+    "list": ["The list view makes priorities, assignments and due dates easy to compare.", "Both views show the same project tasks."],
+    "milestones": ["Milestones group deliverables around a shared deadline.", "Mentors can use this view to discuss scope and plan the next steps."]
+  },
+  "reviews": {
+    "title": "Mentor review and validation",
+    "evidence": ["The review center presents submitted work with its evidence and history.", "An authorized mentor checks the result before deciding whether it meets expectations."],
+    "approve": ["Here the mentor adds feedback and validates a training submission.", "Corrections require feedback, and competency levels still need a separate explicit assessment."]
+  },
+  "learning": {
+    "title": "Training and competency progression",
+    "training": ["The training catalog connects learning resources with the skills they develop.", "Assigned learning follows the same submission and mentor review principles as project work."],
+    "competencies": ["The competency profile records assessed levels and supporting feedback.", "Progress is based on mentor judgment and validated evidence, not activity volume."]
+  },
+  "evaluations": {
+    "title": "Evaluations and weekly reports",
+    "evaluation": ["A published project evaluation combines weighted criteria with individual feedback.", "Strengths and recommendations explain the score and guide the next project."],
+    "reports": ["Weekly reports capture accomplishments, next steps and blockers.", "They help a mentor understand where timely support will make a difference."]
+  },
+  "resources": {
+    "title": "The Resource Center",
+    "library": ["The Resource Center brings shared tools and documentation into the workspace.", "Visibility can be limited to relevant roles or cohorts."],
+    "search": ["Search helps you find the right reference without browsing every category.", "External resources are listed here, but this recording does not open external sites."]
+  },
+  "github": {
+    "title": "GitHub integration",
+    "activity": ["Linked repositories can provide commits, pull requests and review activity.", "This offline demonstration has no synchronized activity; GitHub never validates work automatically."],
+    "identity": ["Account linking attributes repository activity to the correct person.", "The integration is unconfigured here, and the platform continues to work independently."]
+  },
+  "ai": {
+    "title": "Learning with FreeDev AI",
+    "question": ["FreeDev AI helps explain concepts and explore code within a private conversation.", "Ask a focused question to make the response useful for your next learning step."],
+    "answer": ["This response is a clearly labelled local simulation, not a live model answer.", "The real chat renders code and conversation history; the assistant does not validate work or change competency levels."]
+  },
+  "system": {
+    "title": "System Administration",
+    "overview": ["Technical administration has a dedicated workspace for super administrators.", "Unknown health states remain visible as unknown until checks have actually run."],
+    "features": ["Feature management controls optional modules without deleting their data.", "Core review and evaluation workflows stay available."],
+    "audit": ["The audit log preserves sensitive administrative actions for traceability.", "Credentials and infrastructure configuration are deliberately kept out of this walkthrough."]
+  },
+  "closing": {
+    "title": "Learn. Practice. Review. Progress.",
+    "finish": ["Bring your next learning milestone into FreeDev Hub.", "Visit hub dot freedev dot dev."]
+  }
+}

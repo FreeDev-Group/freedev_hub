@@ -30,3 +30,5 @@ Homestead.yaml
 Thumbs.db
 /playwright-report
 /test-results
+/.video-docs/
+!/docs/VIDEO_DOCUMENTATION.md

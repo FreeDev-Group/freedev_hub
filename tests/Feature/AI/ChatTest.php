@@ -223,7 +223,7 @@ class ChatTest extends AiTestCase
         AiUsageLog::create(['user_id' => $user->id, 'provider' => 'ollama', 'model' => 'm', 'status' => 'failed']); // not counted
         (new AiUsageLog)->forceFill(['user_id' => $user->id, 'provider' => 'ollama', 'model' => 'm', 'status' => 'completed', 'created_at' => now()->subDay()])->save();
 
-        Livewire::actingAs($user)->test(Chat::class)->assertSee(trans_choice(':count request left today|:count requests left today', 1, ['count' => 1]))
+        Livewire::actingAs($user)->test(Chat::class)->assertDontSee(trans_choice(':count request left today|:count requests left today', 1, ['count' => 1]))
             ->set('prompt', 'Allowed')->call('send')->assertHasNoErrors();
         AiMessage::where('status', 'queued')->update(['status' => 'completed']);
 

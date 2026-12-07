@@ -1,0 +1,73 @@
+{
+  "introduction": {
+    "title": "Bienvenue sur FreeDev Hub",
+    "workspace": ["FreeDev Hub réunit apprentissage, projets pratiques et retours des mentors dans un même espace.", "Cette présentation utilise uniquement des données fictives."],
+    "progress": ["Votre fiche de progression rassemble les acquis validés et les évaluations publiées.", "Terminer une activité est une première étape ; la validation du mentor officialise le résultat."]
+  },
+  "security": {
+    "title": "Connexion et sécurité du compte",
+    "login": ["La connexion passe par le parcours sécurisé de l'application.", "Les identifiants sont saisis hors caméra ; les super administrateurs vérifient aussi un code d'authentification."],
+    "twoFactor": ["L'authentification à deux facteurs ajoute une protection supplémentaire.", "Elle est obligatoire pour les super administrateurs, avec confirmation récente du mot de passe pour les réglages sensibles."]
+  },
+  "dashboard": {
+    "title": "L'espace administrateur",
+    "overview": ["Le tableau de bord résume le mentorat, les validations en attente et l'avancement des projets.", "Ces chiffres proviennent de la base de démonstration, pas d'une organisation réelle."],
+    "calendar": ["Le calendrier rassemble les échéances déjà présentes dans l'application.", "Il aide à anticiper les tâches, les formations et les jalons des projets."]
+  },
+  "users": {
+    "title": "Gestion des utilisateurs",
+    "directory": ["L'annuaire permet de gérer les comptes, les rôles et les cohortes.", "Le statut distingue les invitations en attente des accès actifs."],
+    "filter": ["La recherche retrouve rapidement la personne concernée.", "Les nouveaux utilisateurs choisissent leur mot de passe grâce au parcours d'invitation."]
+  },
+  "mentorship": {
+    "title": "Cohortes et mentorat",
+    "cohorts": ["Les cohortes organisent les groupes d'apprentissage sur une période définie.", "Leur statut distingue les programmes prévus, actifs et terminés."],
+    "assignments": ["Les affectations relient chaque apprenant à son mentor responsable.", "L'historique conserve le contexte lorsque cette relation évolue."]
+  },
+  "projects": {
+    "title": "Projets et tâches",
+    "board": ["Le tableau du projet rend visibles le travail et les blocages de l'équipe.", "La revue et la validation sont des étapes explicites, jamais une conséquence automatique d'un déplacement."],
+    "list": ["La liste facilite la comparaison des priorités, des responsables et des échéances.", "Les deux vues présentent les mêmes tâches du projet."],
+    "milestones": ["Les jalons regroupent les livrables autour d'une échéance commune.", "Ils aident le mentor à discuter du périmètre et à préparer les prochaines étapes."]
+  },
+  "reviews": {
+    "title": "Revue et validation par le mentor",
+    "evidence": ["Le centre de validation présente les travaux soumis, leurs preuves et leur historique.", "Un mentor autorisé vérifie le résultat avant de prendre sa décision."],
+    "approve": ["Ici, le mentor ajoute un retour et valide une formation soumise.", "Les corrections nécessitent un retour ; les niveaux de compétence demandent toujours une évaluation explicite."]
+  },
+  "learning": {
+    "title": "Formation et progression des compétences",
+    "training": ["Le catalogue relie les ressources de formation aux compétences travaillées.", "Les formations affectées suivent les mêmes principes de soumission et de validation que les tâches."],
+    "competencies": ["Le profil de compétences conserve les niveaux évalués et les retours associés.", "La progression repose sur l'évaluation du mentor et les preuves validées, pas sur le volume d'activité."]
+  },
+  "evaluations": {
+    "title": "Évaluations et rapports hebdomadaires",
+    "evaluation": ["Une évaluation publiée combine des critères pondérés et un retour individuel.", "Les points forts et les recommandations expliquent la note et orientent le prochain projet."],
+    "reports": ["Les rapports hebdomadaires présentent les réalisations, les prochaines étapes et les blocages.", "Ils permettent au mentor d'apporter son soutien au bon moment."]
+  },
+  "resources": {
+    "title": "Le centre de ressources",
+    "library": ["Le centre de ressources réunit les outils partagés et la documentation.", "La visibilité peut être limitée aux rôles ou aux cohortes concernés."],
+    "search": ["La recherche retrouve une référence sans parcourir toutes les catégories.", "Les liens externes sont présentés, mais aucun site externe n'est ouvert pendant cet enregistrement."]
+  },
+  "github": {
+    "title": "Intégration GitHub",
+    "activity": ["Les dépôts associés peuvent fournir les commits, les demandes de fusion et les revues de code.", "Cette démonstration hors ligne ne synchronise aucune activité ; GitHub ne valide jamais le travail automatiquement."],
+    "identity": ["L'association du compte attribue l'activité du dépôt à la bonne personne.", "L'intégration n'est pas configurée ici, et la plateforme fonctionne de manière indépendante."]
+  },
+  "ai": {
+    "title": "Apprendre avec FreeDev AI",
+    "question": ["FreeDev AI explique des concepts et explore du code dans une conversation privée.", "Une question précise rend la réponse plus utile pour la prochaine étape d'apprentissage."],
+    "answer": ["Cette réponse est une simulation locale clairement indiquée, pas la réponse d'un modèle en direct.", "Le chat affiche le code et l'historique ; l'assistant ne valide pas le travail et ne modifie pas les niveaux de compétence."]
+  },
+  "system": {
+    "title": "Administration système",
+    "overview": ["L'administration technique dispose d'un espace réservé aux super administrateurs.", "Les états de santé inconnus restent indiqués comme tels tant qu'aucun contrôle n'a été effectué."],
+    "features": ["La gestion des fonctionnalités contrôle les modules optionnels sans supprimer leurs données.", "Les parcours essentiels de validation et d'évaluation restent disponibles."],
+    "audit": ["Le journal d'audit conserve les actions administratives sensibles pour assurer leur traçabilité.", "Les identifiants et la configuration de l'infrastructure restent hors de cette présentation."]
+  },
+  "closing": {
+    "title": "Apprendre. Pratiquer. Valider. Progresser.",
+    "finish": ["Préparez votre prochaine étape d'apprentissage avec FreeDev Hub.", "Rendez-vous sur hub point freedev point dev."]
+  }
+}

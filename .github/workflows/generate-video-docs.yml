@@ -1,0 +1,95 @@
+name: Generate video documentation
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: Narration and interface language (all + all creates the six standard videos)
+        type: choice
+        options: [en, fr, all]
+        default: all
+      scenario:
+        description: Guide to generate
+        type: choice
+        options: [overview, admin, mentor, mentee, ai, all]
+        default: all
+      burn_subtitles:
+        description: Burn subtitles into the video as well as exporting SRT
+        type: boolean
+        default: false
+
+# Independent of CI/deployment: no production environment, secrets, release hooks or required checks.
+permissions:
+  contents: read
+
+concurrency:
+  group: video-docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VIDEO_PYTHON: python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, gd, intl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/video-docs/config/requirements.txt
+      - name: Install application and recording tools
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python3 -m pip install -r tools/video-docs/config/requirements.txt
+          npm run build
+      - uses: actions/cache@v4
+        with:
+          path: .video-docs/voices
+          key: video-voices-${{ hashFiles('tools/video-docs/config/voices.json', 'tools/video-docs/scripts/download-voices.py') }}
+        id: voices
+      - name: Download pinned local voices and license cards
+        if: steps.voices.outputs.cache-hit != 'true'
+        run: python3 tools/video-docs/scripts/download-voices.py
+      - name: Validate harness
+        run: |
+          node --test tools/video-docs/scripts/*.test.mjs
+          vendor/bin/pint --test tools/video-docs
+      - name: Generate, record and validate videos
+        env:
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          VIDEO_SCENARIO: ${{ inputs.scenario }}
+          VIDEO_BURN: ${{ inputs.burn_subtitles }}
+        run: |
+          args=(--language "$VIDEO_LANGUAGE" --scenario "$VIDEO_SCENARIO")
+          if [ "$VIDEO_BURN" = true ]; then args+=(--burn-subtitles); fi
+          npm run video:demo -- "${args[@]}"
+      - name: Upload validated public deliverables only
+        uses: actions/upload-artifact@v4
+        with:
+          name: freedev-video-documentation-${{ github.sha }}
+          path: |
+            .video-docs/output/**/*.mp4
+            .video-docs/output/**/*.srt
+            .video-docs/output/**/*.json
+            .video-docs/output/**/CREDITS.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Delete private recording state
+        if: always()
+        run: rm -rf .video-docs/work

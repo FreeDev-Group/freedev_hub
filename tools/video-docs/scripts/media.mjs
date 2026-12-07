@@ -83,7 +83,7 @@ export async function exportVideo({ dir, output, name, chapterIds, rendered, pla
     await writeFile(`${dir}/subtitles.srt`, srt(cues))
     await run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', metadata,
         '-map_metadata', '1', '-map_chapters', '1', '-map', '0:v:0', '-map', '0:a:0',
-        ...(burn ? ['-vf', `subtitles=filename='${dir}/subtitles.srt':force_style='FontName=DejaVu Sans,FontSize=20,Outline=1,MarginV=30'`, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-threads', '2', '-c:a', 'copy'] : ['-c', 'copy']),
+        ...(burn ? ['-vf', `subtitles=filename='${dir}/subtitles.srt':force_style='FontName=DejaVu Sans,FontSize=10,Outline=0.7,MarginV=30'`, '-c:v', 'libx264', '-crf', '20', '-preset', 'fast', '-threads', '2', '-c:a', 'copy'] : ['-c', 'copy']),
         '-movflags', '+faststart', `${target}.mp4`])
     const validation = await validateVideo(`${target}.mp4`, duration)
     if (cues.some((cue) => cue.end <= cue.start || cue.end > duration) || cues.some((cue, i) => i && cue.start < cues[i - 1].end)) throw new Error('Invalid subtitle timing')

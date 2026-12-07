@@ -664,6 +664,17 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
 - Backend daily quotas, rate limiting and security are unchanged; updated the existing quota test
   to expect the counter to be hidden. Chat tests passed (17 tests, 124 assertions); Pint passed.
 
+### Passkeys transitive dependency security patches (2026-12-07)
+
+- Updated only `spomky-labs/cbor-php` 3.4.2 → 3.4.3, `spomky-labs/pki-framework` 1.6.3 → 1.6.4,
+  and `web-auth/webauthn-lib` 5.3.17 → 5.3.18 in `composer.lock`. Existing Laravel, Livewire,
+  Fortify and Passkeys versions/constraints, authentication settings and security audits are unchanged.
+- Composer audit and npm production audit: no advisories/vulnerabilities. Composer validation/platform
+  checks, Pint, frontend build, PHPUnit (308 tests, 2,037 assertions on SQLite), and all six existing
+  Chromium end-to-end tests (including 2FA enrollment, TOTP and recovery-code login) passed.
+- The prior GitHub CI run passed SQLite, MySQL 8.4, MariaDB 10.11 and browser tests; only Composer audit
+  failed. A new CI run with this lockfile must pass before deployment; no deployment was performed.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and

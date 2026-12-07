@@ -648,6 +648,15 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
   `tests/e2e/fake-ollama.php`): streaming, XSS-safe rendering, code copy, stop/retry, mobile, dark mode.
 - Not verified against the real production Ollama (no access from development).
 
+### Audit JSON assertion compatibility (2026-12-07)
+
+- AI administration audit test now asserts the two-entry size and strict `from`/`to` values
+  independently, avoiding JSON object key-order assumptions across SQLite, MySQL 8.4 and MariaDB 10.11.
+- Reviewed other audit JSON assertions; no additional order-dependent comparisons found.
+- Validation: Pint passed; AI tests and the System settings/mail and resource/health/security tests
+  passed on SQLite (70 tests, 389 assertions). MySQL/MariaDB execution remains for the existing CI
+  matrix; the local Docker daemon is unavailable.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and

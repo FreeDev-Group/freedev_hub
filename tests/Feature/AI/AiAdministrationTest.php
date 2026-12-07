@@ -78,7 +78,10 @@ class AiAdministrationTest extends AiTestCase
         $this->assertStringStartsWith('You are a strict Laravel tutor.', app(AIPrompt::class)->for(User::factory()->mentee()->create()));
 
         $audit = AuditLog::where('action', 'settings.ai_updated')->sole();
-        $this->assertSame(['from' => 256, 'to' => 512], $audit->properties['changes']['ai.max_output']);
+        $change = $audit->properties['changes']['ai.max_output'];
+        $this->assertCount(2, $change);
+        $this->assertSame(256, $change['from']);
+        $this->assertSame(512, $change['to']);
 
         // Revert restores the previous values.
         Livewire::actingAs($this->root)->test(Ai::class)->call('revert');

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\UserInvitation;
 use App\Models\EmailDelivery;
 use App\Models\User;
+use App\Services\Notifier;
 use App\Services\System\AuditLogger;
 use App\Services\System\ConfigurationApplier;
 use App\Services\System\MailTester;
@@ -86,6 +87,7 @@ class SendUserInvitation implements ShouldQueueAfterCommit
         ])->save();
 
         $audit->record('users.invitation_sent', $user, ['email' => $user->email, 'mailer' => config('mail.default'), 'expires_at' => $expiresAt->toIso8601String()], $this->actor);
+        app(Notifier::class)->invitationDelivery($user, delivered: true);
     }
 
     public function failed(?Throwable $exception): void
@@ -113,6 +115,7 @@ class SendUserInvitation implements ShouldQueueAfterCommit
         ]), report: false);
 
         $audit->record('users.invitation_failed', $user, ['email' => $user->email, 'error' => $error], $this->actor);
+        app(Notifier::class)->invitationDelivery($user, delivered: false);
     }
 
     private static function sanitize(string $message): string

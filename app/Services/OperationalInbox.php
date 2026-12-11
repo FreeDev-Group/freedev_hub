@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Actions\Mentorship\SubmitWeeklyReport;
+use App\Enums\AccountStatus;
 use App\Enums\Feature;
 use App\Enums\HealthStatus;
 use App\Enums\ProjectRole;
@@ -91,6 +92,14 @@ class OperationalInbox
             $this->section('evaluations', __('Evaluations to write'), 'clipboard-document-check', $evaluations->count(), route('evaluations.index'),
                 $evaluations->take(self::LIMIT)->map(fn ($r) => $this->item($r['mentee']->name, $r['project']->name, $r['evaluation'] ? route('evaluations.show', $r['evaluation']) : route('projects.show', ['project' => $r['project'], 'tab' => 'evaluations']), 'violet'))),
         ];
+
+        // Own mentees whose invitation could not be delivered or expired: resend from Mentees.
+        $invitations = User::whereIn('id', $menteeIds)->where(fn ($q) => $q
+            ->withAccountStatus(AccountStatus::DeliveryFailed)
+            ->orWhere(fn ($q) => $q->withAccountStatus(AccountStatus::InvitationExpired)));
+        $sections[] = $this->section('invitations', __('Invitations to resend'), 'envelope', (clone $invitations)->count(), route('mentees.index'),
+            $invitations->orderBy('name')->limit(self::LIMIT)->get()
+                ->map(fn (User $u) => $this->item($u->name, $u->accountStatus()->label(), route('mentees.index', ['search' => $u->email]), $u->invitation_failed_at ? 'red' : 'amber')));
 
         if ($this->features->enabled(Feature::WeeklyReports)) {
             $reports = WeeklyReport::whereIn('mentee_id', $menteeIds)->whereNull('reviewed_at');

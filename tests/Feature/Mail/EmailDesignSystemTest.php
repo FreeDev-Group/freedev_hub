@@ -186,7 +186,9 @@ class EmailDesignSystemTest extends TestCase
         }
 
         // In-app notifications are unchanged by the email details.
-        $this->assertSame(['kind', 'title', 'body', 'url', 'subject'], array_keys($mentee->notifications()->first()->data));
+        $keys = array_keys($mentee->notifications()->first()->data);
+        sort($keys);
+        $this->assertSame(['action_required', 'body', 'category', 'kind', 'subject', 'title', 'url'], $keys);
     }
 
     public function test_review_decisions_are_emailed_in_french_with_their_status(): void

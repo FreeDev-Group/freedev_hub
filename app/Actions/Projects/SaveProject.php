@@ -6,6 +6,7 @@ use App\Enums\ProjectRole;
 use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,8 @@ class SaveProject
                     'role' => ProjectRole::Lead,
                     'added_by' => $actor->id,
                 ]);
+
+                app(Notifier::class)->projectCreated($project, $actor);
             }
 
             return $project;

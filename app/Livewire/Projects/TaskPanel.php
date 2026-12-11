@@ -185,7 +185,7 @@ class TaskPanel extends Component
         $this->authorize('work', $task);
         $this->resetErrorBag();
 
-        $action->handle($task, $this->blocked_reason);
+        $action->handle($task, $this->blocked_reason, Auth::user());
         $this->dispatch('task-saved');
         Flux::toast(__('Blocker reported. Your mentor can see it on the task.'), variant: 'warning');
     }
@@ -195,7 +195,7 @@ class TaskPanel extends Component
         $task = $this->task();
         $this->authorize('work', $task);
 
-        $action->handle($task, null);
+        $action->handle($task, null, Auth::user());
         $this->blocked_reason = '';
         $this->dispatch('task-saved');
     }

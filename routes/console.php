@@ -90,7 +90,11 @@ Schedule::command('system:health-check')->everyFiveMinutes()->withoutOverlapping
 
 Artisan::command('notifications:deadline-reminders', function (SendDeadlineReminders $action) {
     $this->info($action->handle().' reminder(s) sent.');
-})->purpose('Notify assignees of tasks and training due tomorrow');
+    $this->info($action->overdue().' overdue item(s) checked.');
+
+    // Idempotency records only matter while an event can repeat (retries, reminders of the week).
+    DB::table('notification_dispatches')->where('created_at', '<', now()->subDays(90))->delete();
+})->purpose('Notify assignees of tasks and training due tomorrow, and followers of overdue work');
 
 Schedule::command('notifications:deadline-reminders')->dailyAt('08:00')->withoutOverlapping();
 

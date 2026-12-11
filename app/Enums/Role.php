@@ -64,6 +64,7 @@ enum Role: string implements HasBadge
             self::Mentor => [
                 Permission::ViewResources,
                 Permission::ManageMentees,
+                Permission::CreateMentees,
                 Permission::ManageTrainings,
                 Permission::ViewTrainingCatalog,
                 Permission::ViewProjects,

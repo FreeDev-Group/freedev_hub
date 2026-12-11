@@ -9,6 +9,7 @@ use App\Models\EmailDelivery;
 use App\Models\Task;
 use App\Models\TrainingAssignment;
 use App\Models\User;
+use App\Policies\MenteeAccountPolicy;
 use App\Services\System\AuditLogger;
 use App\Services\System\ConfigurationApplier;
 use App\Services\System\Features;
@@ -22,6 +23,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -52,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
             'task' => Task::class,
             'training_assignment' => TrainingAssignment::class,
         ]);
+
+        // Mentor-managed mentee accounts (dedicated policy, see MenteeAccountPolicy).
+        Gate::define('createMentee', [MenteeAccountPolicy::class, 'create']);
+        Gate::define('resendMenteeInvitation', [MenteeAccountPolicy::class, 'resendInvitation']);
 
         // @feature('weekly_reports') ... @endfeature
         Blade::if('feature', fn (string $feature) => $this->app->make(Features::class)->enabled(Feature::from($feature)));

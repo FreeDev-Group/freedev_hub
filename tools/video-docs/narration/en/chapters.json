@@ -24,6 +24,17 @@
     "cohorts": ["Cohorts organize learning groups over a defined period.", "Their status helps distinguish planned, active and completed programs."],
     "assignments": ["Mentorship assignments connect each mentee with an accountable mentor.", "Assignment history preserves the context when that relationship changes."]
   },
+  "oversight": {
+    "title": "Oversight notifications",
+    "center": ["Administrators are notified about events that need organizational oversight: new mentees created by mentors, undelivered invitations, new projects, urgent blockers and closed projects.", "Filters separate unread items and those that require action; a notification never grants extra permissions."],
+    "preferences": ["Each person chooses in-app and e-mail delivery per event, grouped by category.", "Account invitations and security e-mails are always sent, whatever these preferences."]
+  },
+  "mentees": {
+    "title": "Inviting your mentees",
+    "create": ["Mentors can add a mentee directly from their Mentees workspace.", "The new account is always a mentee assigned to you; the role and the mentor cannot be changed here."],
+    "status": ["The invitation status shows whether it is pending, sent, undelivered or activated.", "Pending invitations can be resent, within the usual limits. An existing account is never modified: ask an administrator instead."],
+    "notifications": ["Your notifications tell you when an invitation is delivered or fails, and when the mentee activates the account.", "Administrators are informed automatically; no approval step is needed."]
+  },
   "projects": {
     "title": "Projects and tasks",
     "board": ["The project board makes work and blockers visible to the team.", "Review and validation are explicit stages, not automatic consequences of moving a task."],

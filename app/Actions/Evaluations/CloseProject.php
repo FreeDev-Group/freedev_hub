@@ -6,6 +6,7 @@ use App\Enums\ProjectRole;
 use App\Enums\ProjectStatus;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -41,6 +42,8 @@ class CloseProject
             }
 
             $project->forceFill(['closed_at' => now(), 'closed_by' => $actor->id])->save();
+
+            app(Notifier::class)->projectClosed($project, $actor);
 
             return $project;
         });

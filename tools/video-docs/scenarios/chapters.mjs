@@ -35,6 +35,28 @@ export const walkthroughs = {
         await d.scene('cohorts', async () => { await d.goto('/admin/cohorts'); await d.highlight(d.page.locator('#main-content table').first()) })
         await d.scene('assignments', async () => { await d.goto('/admin/mentorships'); await d.scroll(220) })
     },
+    async oversight(d) {
+        await d.scene('center', async () => { await d.goto('/notifications'); await d.highlight(d.page.locator('#main-content h1').first()) })
+        await d.scene('preferences', async () => { await d.goto('/settings/notifications'); await d.scroll(260) })
+    },
+    async mentees(d) {
+        await d.scene('create', async () => {
+            await d.goto('/mentees')
+            await d.click(d.page.locator('button[wire\\:click="openCreate"]'))
+            const form = d.page.locator('form[wire\\:submit="createMentee"]')
+            await expect(form).toBeVisible()
+            await form.locator('input[wire\\:model="name"]').pressSequentially('Nadia Kabeya', { delay: 70 })
+            await form.locator('input[wire\\:model="email"]').pressSequentially(`nadia.kabeya.${d.plan.language}@video.freedev.test`, { delay: 40 })
+            await d.click(form.locator('button[type="submit"]'))
+            await expect(form).toBeHidden()
+        })
+        await d.scene('status', async () => {
+            const row = d.page.locator('tbody tr').filter({ hasText: 'Nadia Kabeya' })
+            await expect(row).toBeVisible()
+            await d.highlight(row.locator('td').nth(2))
+        })
+        await d.scene('notifications', async () => { await d.goto('/notifications'); await d.highlight(d.page.locator('#main-content h1').first()) })
+    },
     async projects(d) {
         await d.scene('board', async () => { await d.goto(`/projects/${d.fixtures.project}`); await expect(d.page.getByText('Community website').first()).toBeVisible() })
         await d.scene('list', async () => {

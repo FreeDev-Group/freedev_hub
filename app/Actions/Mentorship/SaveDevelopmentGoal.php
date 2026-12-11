@@ -5,6 +5,7 @@ namespace App\Actions\Mentorship;
 use App\Enums\GoalStatus;
 use App\Models\DevelopmentGoal;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,8 @@ class SaveDevelopmentGoal
         $status = GoalStatus::from($data['status']);
 
         $goal ??= new DevelopmentGoal(['mentee_id' => $mentee->id, 'created_by' => $author->id]);
+        $creating = ! $goal->exists;
+        $wasAchieved = $goal->status === GoalStatus::Achieved;
 
         $goal->fill([
             'title' => $data['title'],
@@ -33,6 +36,10 @@ class SaveDevelopmentGoal
             'status' => $status,
             'achieved_at' => $status === GoalStatus::Achieved ? ($goal->achieved_at ?? now()) : null,
         ])->save();
+
+        if ($creating || (! $wasAchieved && $status === GoalStatus::Achieved)) {
+            app(Notifier::class)->developmentGoal($goal, $creating, $author);
+        }
 
         return $goal;
     }

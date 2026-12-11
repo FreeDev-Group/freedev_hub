@@ -59,6 +59,10 @@ class SaveTask
             if ($changes['attached'] !== []) {
                 app(Notifier::class)->taskAssigned($task->setRelation('project', $project), User::whereIn('id', $changes['attached'])->get(), $actor);
             }
+
+            if ($changes['detached'] !== []) {
+                app(Notifier::class)->taskUnassigned($task->setRelation('project', $project), User::whereIn('id', $changes['detached'])->get(), $actor);
+            }
             $task->skills()->sync($data['skill_ids'] ?? []);
 
             return $task;

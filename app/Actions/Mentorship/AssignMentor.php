@@ -5,6 +5,8 @@ namespace App\Actions\Mentorship;
 use App\Enums\Role;
 use App\Models\Mentorship;
 use App\Models\User;
+use App\Services\Notifier;
+use App\Services\System\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,12 +42,22 @@ class AssignMentor
                 'end_reason' => __('Reassigned to :name', ['name' => $mentor->name]),
             ]);
 
-            return Mentorship::create([
+            $mentorship = Mentorship::create([
                 'mentor_id' => $mentor->id,
                 'mentee_id' => $mentee->id,
                 'assigned_by' => $actor->id,
                 'started_at' => now(),
             ]);
+
+            app(AuditLogger::class)->record($current ? 'mentorships.reassigned' : 'mentorships.assigned', $mentorship, array_filter([
+                'mentee_id' => $mentee->id,
+                'mentor_id' => $mentor->id,
+                'previous_mentor_id' => $current?->mentor_id,
+            ], fn ($v) => $v !== null), $actor);
+
+            app(Notifier::class)->mentorAssigned($mentorship->setRelations(['mentor' => $mentor, 'mentee' => $mentee]), $current, $actor);
+
+            return $mentorship;
         });
     }
 }

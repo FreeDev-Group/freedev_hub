@@ -4,6 +4,7 @@ namespace App\Actions\Users;
 
 use App\Actions\Fortify\PasswordValidationRules;
 use App\Models\User;
+use App\Services\Notifier;
 use App\Services\System\AuditLogger;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\Password;
@@ -73,6 +74,7 @@ class ActivateAccount
 
         $user->refresh();
         $this->audit->record('users.activated', $user, ['email' => $user->email], $user);
+        app(Notifier::class)->accountActivated($user);
 
         return $user;
     }

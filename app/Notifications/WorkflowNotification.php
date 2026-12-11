@@ -7,6 +7,8 @@ use App\Mail\Design\TransactionalEmails;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -28,6 +30,8 @@ class WorkflowNotification extends Notification implements ShouldQueue
         public array $details = [],
         /** Email only: status indicator {label, tone}. */
         public ?array $status = null,
+        /** Shown as "Action required" in the notification center. */
+        public bool $actionRequired = false,
     ) {
         $this->afterCommit();
     }
@@ -54,17 +58,34 @@ class WorkflowNotification extends Notification implements ShouldQueue
     }
 
     /**
-     * @return array<string, ?string>
+     * @return array<string, string|bool|null>
      */
     public function toArray(User $notifiable): array
     {
         return [
             'kind' => $this->kind->value,
+            'category' => $this->kind->category()->value,
+            'action_required' => $this->actionRequired,
             'title' => $this->title,
             'body' => $this->body,
             'url' => $this->url,
             'subject' => $this->subject,
         ];
+    }
+
+    /**
+     * Restricts a notifications query to those flagged "action required". Matches the stored
+     * JSON text (json_encode, no spaces) instead of a JSON boolean comparison, which differs
+     * between SQLite, MySQL and MariaDB (where JSON_EXTRACT returns the string "true").
+     *
+     * @template TQuery of Builder|Relation
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    public static function whereActionRequired(Builder|Relation $query): Builder|Relation
+    {
+        return $query->where('data', 'like', '%"action_required":true%');
     }
 
     public function toMail(User $notifiable): MailMessage

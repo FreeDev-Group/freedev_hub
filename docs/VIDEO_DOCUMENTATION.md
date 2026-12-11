@@ -75,6 +75,8 @@ Use `--check` to validate dependencies without starting Laravel or generating vi
 | dashboard | Administrator overview and calendar |
 | users | Account directory and live search |
 | mentorship | Cohorts and mentor assignments |
+| oversight | Administrator notification center (unread/action filters) and preferences grouped by category |
+| mentees | Mentor adds a mentee through the real form (role and mentor fixed server-side), invitation status column, notification history |
 | projects | Project board, list and milestone navigation |
 | reviews | Evidence, mentor feedback and real approval through the confirmation dialog |
 | learning | Training catalog and assessed competency profile |

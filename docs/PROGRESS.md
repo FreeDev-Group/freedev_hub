@@ -675,6 +675,41 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
 - The prior GitHub CI run passed SQLite, MySQL 8.4, MariaDB 10.11 and browser tests; only Composer audit
   failed. A new CI run with this lockfile must pass before deployment; no deployment was performed.
 
+### Mentor-created mentees and workflow notifications (2026-12-11)
+
+Mentor validation, review and evaluation rules are unchanged; super administrator 2FA is untouched. ADR-029.
+
+- Mentors: "Add mentee" on Mentees (and quick action, `?new=1`): full name, e-mail, preferred language,
+  cohort (only planned/active cohorts the mentor belongs to or already mentors in; hidden otherwise).
+  `CreateMentee` creates the account (role always mentee), the active mentorship to the acting mentor and the
+  audit records in one transaction; the invitation (existing job, no password e-mailed) and notifications go
+  out after commit. Existing e-mail addresses are refused with a referral to an administrator; 10 creations
+  per mentor per hour. New permission `mentees.create` (mentor role only, synchronized by the reference seeder
+  on deployment) and `MenteeAccountPolicy`; mentors still have no user, role or mentorship management.
+- Mentees workspace: account column (pending, invited/sent, delivery failed, expired, active) with resend for
+  own pending mentees (existing `ResendInvitation` limits). Inbox: "Invitations to resend" for mentors.
+- Audit: `mentorships.assigned`, `mentorships.reassigned`, `mentorships.ended`, `mentees.created_by_mentor`.
+- Notifications: `Recipients` resolver and extended `Notifier` (actor/inactive/duplicate exclusion, policy check
+  per recipient, per-recipient link and language, after-commit, idempotent `notification_dispatches` keys).
+  22 types in 5 categories: mentee created, invitation delivered/failed, account activated, mentor assigned or
+  reassigned, mentorship ended; project created, membership added/removed, task assigned/unassigned, blocked/
+  unblocked, comment, milestone completed, project closed; training assigned, weekly report submitted/reviewed,
+  development goal assigned/achieved; work submitted, review decision, competency assessed, evaluation published
+  (now also the active mentor); deadline reminder and overdue work (daily command, last 7 days, once per due date).
+  Administrators get oversight events only; super administrators none.
+- Notification center: action-required indicator, category label and filter, "Action required" filter and
+  counter in the bell, ISO timestamps with relative text, mark one/all as read refreshes the bell, polling every
+  30 s while visible. Preferences grouped by category per role; saving keeps other saved choices and lets new
+  types follow defaults; invitation/activation/security e-mails remain independent.
+- French translations for all new strings. Video documentation: new `mentees` (mentor guide) and `oversight`
+  (administrator guide) chapters with EN/FR narration; not rendered locally (Piper voices and FFmpeg absent).
+- Tests: `tests/Feature/Mentorship/MentorCreatesMenteeTest.php` (17), `tests/Feature/Workspace/
+  WorkflowNotificationRecipientsTest.php` (19), `tests/e2e/mentor-mentees.spec.js` (2). One existing assertion
+  on in-app data keys made order-independent. PHPUnit 344 tests on SQLite, Pint, frontend build, all 8
+  Playwright tests passed. MySQL/MariaDB: run by the CI matrix (no local server).
+- Composer audit reports 14 pre-existing advisories (laravel/framework, nesbot/carbon, guzzlehttp/guzzle);
+  the lockfile is unchanged by this work, so CI's audit job will fail until they are updated.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -685,8 +720,6 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
 - Frontend build requires Node ≥ 20 (Vite 8). The default `node` on the dev
   machine is 18; use `nvm use 20`.
 - French validation messages (`lang/fr/validation.php`) are not yet provided.
-- Mentorship assignments are not written to `audit_logs`; their traceability
-  stays in the `mentorships` table (assigned_by, ended_by, end_reason).
 - The `intl` PHP extension is not installed locally; avoid `Number::*`
   formatting helpers (or install `php-intl` on servers).
 - Platform-wide notification settings (AGENTS.md §9 General Settings) are
@@ -710,6 +743,8 @@ assistant cannot read or change application data. Details: `docs/AI.md`, ADR-027
 - FreeDev AI uses polling (1 request/s per open chat with a pending answer); fine for the expected load, switch
   to SSE/broadcasting if many users chat at once. Token estimates for the context budget are approximate
   (4 characters per token). Ollama's own concurrency (1) caps "Maximum concurrent generations".
+- Notification counters refresh by polling (30 s); no broadcasting server is used.
+- Composer audit: pending framework/Carbon/Guzzle security updates (see 2026-12-11 entry).
 - Laravel Boost (referenced in CLAUDE.md) was not installed: `boost:install`
   regenerates AGENTS.md and the project guidelines.
 

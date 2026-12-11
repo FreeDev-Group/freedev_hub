@@ -24,6 +24,17 @@
     "cohorts": ["Les cohortes organisent les groupes d'apprentissage sur une période définie.", "Leur statut distingue les programmes prévus, actifs et terminés."],
     "assignments": ["Les affectations relient chaque apprenant à son mentor responsable.", "L'historique conserve le contexte lorsque cette relation évolue."]
   },
+  "oversight": {
+    "title": "Notifications de supervision",
+    "center": ["Les administrateurs sont notifiés des événements qui demandent une supervision : nouveaux mentorés créés par les mentors, invitations non distribuées, nouveaux projets, blocages urgents et projets clôturés.", "Les filtres isolent les éléments non lus et ceux qui demandent une action ; une notification n'accorde aucun droit supplémentaire."],
+    "preferences": ["Chacun choisit la notification dans l'application et par e-mail pour chaque événement, regroupé par catégorie.", "Les e-mails d'invitation et de sécurité sont toujours envoyés, quelles que soient ces préférences."]
+  },
+  "mentees": {
+    "title": "Inviter vos mentorés",
+    "create": ["Les mentors peuvent ajouter un mentoré directement depuis leur espace Mentorés.", "Le nouveau compte est toujours un mentoré qui vous est assigné ; le rôle et le mentor ne peuvent pas être modifiés ici."],
+    "status": ["Le statut de l'invitation indique si elle est en attente, envoyée, non distribuée ou activée.", "Les invitations en attente peuvent être renvoyées, dans les limites habituelles. Un compte existant n'est jamais modifié : adressez-vous à un administrateur."],
+    "notifications": ["Vos notifications vous indiquent quand une invitation est distribuée ou échoue, et quand le mentoré active son compte.", "Les administrateurs sont informés automatiquement ; aucune approbation n'est nécessaire."]
+  },
   "projects": {
     "title": "Projets et tâches",
     "board": ["Le tableau du projet rend visibles le travail et les blocages de l'équipe.", "La revue et la validation sont des étapes explicites, jamais une conséquence automatique d'un déplacement."],

@@ -16,6 +16,8 @@ enum Permission: string
     case ManageEvaluationTemplates = 'evaluation-templates.manage';
     case ViewPlatformAnalytics = 'analytics.view';
     case ManageMentees = 'mentees.manage';
+    /** Mentors create and invite their own mentees (never other roles, never other mentors' mentees). */
+    case CreateMentees = 'mentees.create';
     case AssignWork = 'work.assign';
     case ReviewSubmissions = 'submissions.review';
     case AssessCompetencies = 'competencies.assess';

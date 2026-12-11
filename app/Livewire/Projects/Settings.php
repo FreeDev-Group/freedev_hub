@@ -88,7 +88,7 @@ class Settings extends Component
         $this->authorize('manage', $this->project);
         $this->resetErrorBag();
 
-        $action->handle($this->project->memberships()->findOrFail($membershipId));
+        $action->handle($this->project->memberships()->findOrFail($membershipId), Auth::user());
         $this->dispatch('project-updated');
     }
 

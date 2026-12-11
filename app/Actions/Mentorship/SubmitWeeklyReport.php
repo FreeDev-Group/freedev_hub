@@ -5,6 +5,7 @@ namespace App\Actions\Mentorship;
 use App\Enums\Feature;
 use App\Models\User;
 use App\Models\WeeklyReport;
+use App\Services\Notifier;
 use App\Services\System\Features;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
@@ -47,6 +48,9 @@ class SubmitWeeklyReport
             'next_steps' => $data['next_steps'] ?: null,
             'blockers' => $data['blockers'] ?: null,
         ])->save();
+
+        // First submission of the week only; edits before review do not notify again.
+        app(Notifier::class)->weeklyReportSubmitted($report, $mentee);
 
         return $report;
     }

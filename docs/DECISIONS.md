@@ -278,3 +278,24 @@ Reason: real interfaces and workflows remain demonstrable without touching produ
 business rules, weakening 2FA or requiring a paid narration service. Separate manual CI keeps rendering
 failures independent of deployment. Immutable voice revisions, dependency pins and run manifests support
 reproduction without claiming byte-identical browser video.
+
+## ADR-029 — Mentor-created mentees and role-aware workflow notifications
+
+Decision: mentors create mentees through a dedicated `mentees.create` permission and `MenteeAccountPolicy`
+(Gate abilities `createMentee`, `resendMenteeInvitation`), never `users.manage` or `mentorships.manage`.
+`CreateMentee` fixes the role (mentee) and mentor (the actor) server-side, reuses `CreateUser`,
+`AssignMentor`, the invitation job and the audit log in one transaction, refuses any existing e-mail address
+(no take-over; the mentor is referred to an administrator) and notifies administrators instead of asking
+for approval. Mentorship assignments and endings are now audited. All workflow notifications go through
+`Notifier`, which receives candidates from `Recipients` (roles, active mentorships, project membership and
+leads, assignments) and, after commit, drops the actor, inactive accounts and duplicates, checks each
+recipient's policy for the record, builds the link and message per recipient and language, and claims an
+event key in `notification_dispatches` (unique per user and event) so retries and repeated requests never
+notify twice. Administrators receive oversight events only (new mentees, failed invitations, activations,
+new and closed projects, blockers on high/urgent tasks); super administrators receive none. Notification
+types belong to five categories; e-mail stays opt-in per type and only submitted preferences are stored, so
+new types follow defaults. "Action required" is a stored flag queried by matching the JSON text.
+Reason: least privilege for mentors with a complete audit trail; one place for recipient and delivery rules
+instead of per-action ad hoc lists; a database unique key is idempotent across SQLite, MySQL and MariaDB
+whatever channels the recipient enabled (in-app history alone cannot deduplicate e-mail-only users), and
+JSON boolean comparison differs between MySQL and MariaDB.

@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Validation\ValidationException;
 
 class AddProjectMember
@@ -29,6 +30,10 @@ class AddProjectMember
             throw ValidationException::withMessages(['member_id' => __(':name is already a member of this project.', ['name' => $user->name])]);
         }
 
-        return $project->memberships()->create(['user_id' => $user->id, 'role' => $role, 'added_by' => $actor->id]);
+        $membership = $project->memberships()->create(['user_id' => $user->id, 'role' => $role, 'added_by' => $actor->id]);
+
+        app(Notifier::class)->projectMembershipChanged($project, $user, $role, true, $actor, $membership->id);
+
+        return $membership;
     }
 }

@@ -28,6 +28,7 @@ class QuickActions
             [$user->can('create', User::class), __('New user'), 'user-plus', fn () => route('admin.users.create')],
             [$user->can('create', Cohort::class), __('New cohort'), 'rectangle-group', fn () => route('admin.cohorts.index', ['new' => 1])],
             [$user->can(Permission::ManageMentorships->value), __('Assign a mentor'), 'link', fn () => route('admin.mentorships.index')],
+            [$user->can('createMentee'), __('Add mentee'), 'user-plus', fn () => route('mentees.index', ['new' => 1])],
             [$user->can('create', Project::class), __('New project'), 'folder-plus', fn () => route('projects.index', ['new' => 1])],
             [$user->can('manage', Training::class), __('New training'), 'academic-cap', fn () => route('trainings.index', ['new' => 1])],
             [$user->can(Permission::ReviewSubmissions->value), __('Review submissions'), 'check-badge', fn () => route('reviews.index')],

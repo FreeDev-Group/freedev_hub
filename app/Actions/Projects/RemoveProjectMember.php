@@ -5,11 +5,13 @@ namespace App\Actions\Projects;
 use App\Enums\ProjectRole;
 use App\Enums\WorkStatus;
 use App\Models\ProjectMember;
+use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Validation\ValidationException;
 
 class RemoveProjectMember
 {
-    public function handle(ProjectMember $membership): void
+    public function handle(ProjectMember $membership, ?User $actor = null): void
     {
         $project = $membership->project;
 
@@ -35,5 +37,9 @@ class RemoveProjectMember
         }
 
         $membership->delete();
+
+        if ($actor) {
+            app(Notifier::class)->projectMembershipChanged($project, $membership->user()->first(), $membership->role, false, $actor, $membership->id);
+        }
     }
 }

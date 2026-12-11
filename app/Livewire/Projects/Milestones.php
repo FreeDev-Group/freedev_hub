@@ -3,10 +3,12 @@
 namespace App\Livewire\Projects;
 
 use App\Actions\Projects\SaveMilestone;
+use App\Actions\Projects\ToggleMilestone;
 use App\Enums\WorkStatus;
 use App\Models\Project;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -57,11 +59,10 @@ class Milestones extends Component
         Flux::toast(__('Milestone saved.'), variant: 'success');
     }
 
-    public function toggleComplete(int $id): void
+    public function toggleComplete(int $id, ToggleMilestone $action): void
     {
         $this->authorize('manage', $this->project);
-        $milestone = $this->project->milestones()->findOrFail($id);
-        $milestone->update(['completed_at' => $milestone->completed_at ? null : now()]);
+        $action->handle(Auth::user(), $this->project->milestones()->findOrFail($id));
     }
 
     public function delete(int $id): void

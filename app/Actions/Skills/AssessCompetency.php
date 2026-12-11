@@ -6,6 +6,7 @@ use App\Enums\CompetencyLevel;
 use App\Models\Skill;
 use App\Models\SkillAssessment;
 use App\Models\User;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,7 @@ class AssessCompetency
             throw ValidationException::withMessages(['level' => __('You cannot assess your own competencies.')]);
         }
 
-        return SkillAssessment::create([
+        $assessment = SkillAssessment::create([
             'mentee_id' => $mentee->id,
             'skill_id' => $data['skill_id'],
             'assessor_id' => $assessor->id,
@@ -41,5 +42,9 @@ class AssessCompetency
             'evidence_url' => $data['evidence_url'] ?: null,
             'assessed_at' => now(),
         ]);
+
+        app(Notifier::class)->competencyAssessed($assessment, $assessor);
+
+        return $assessment;
     }
 }

@@ -28,7 +28,11 @@ php artisan tinker --execute '
     $user = App\Models\User::forceCreate(["name" => "E2E Root", "email" => "root@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
     $user->syncRoles([App\Enums\Role::SuperAdmin->value]);
     $mentee = App\Models\User::forceCreate(["name" => "E2E Mentee", "email" => "mentee@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
-    $mentee->syncRoles([App\Enums\Role::Mentee->value]);'
+    $mentee->syncRoles([App\Enums\Role::Mentee->value]);
+    $mentor = App\Models\User::forceCreate(["name" => "E2E Mentor", "email" => "mentor@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
+    $mentor->syncRoles([App\Enums\Role::Mentor->value]);
+    $admin = App\Models\User::forceCreate(["name" => "E2E Admin", "email" => "admin@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
+    $admin->syncRoles([App\Enums\Role::Admin->value]);'
 
 php artisan route:cache --quiet
 php artisan system:verify-livewire

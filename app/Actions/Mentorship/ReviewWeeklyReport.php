@@ -5,6 +5,7 @@ namespace App\Actions\Mentorship;
 use App\Enums\Feature;
 use App\Models\User;
 use App\Models\WeeklyReport;
+use App\Services\Notifier;
 use App\Services\System\Features;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,9 @@ class ReviewWeeklyReport
             'reviewed_by' => $mentor->id,
             'reviewed_at' => $report->reviewed_at ?? now(),
         ]);
+
+        // Once per report: edited feedback does not notify again.
+        app(Notifier::class)->weeklyReportReviewed($report, $mentor);
 
         return $report;
     }

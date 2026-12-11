@@ -710,6 +710,15 @@ Mentor validation, review and evaluation rules are unchanged; super administrato
 - Composer audit reports 14 pre-existing advisories (laravel/framework, nesbot/carbon, guzzlehttp/guzzle);
   the lockfile is unchanged by this work, so CI's audit job will fail until they are updated.
 
+### Framework, Carbon and Guzzle security patches (2026-12-11)
+
+- Updated only `laravel/framework` v13.44.1 → v13.46.0, `nesbot/carbon` 3.15.1 → 3.15.2,
+  `guzzlehttp/guzzle` 8.6.0 → 8.7.0 and its required `guzzlehttp/psr7` 3.6.0 → 3.6.1 in `composer.lock`
+  (14 advisories: TrustProxies/X-Forwarded-Prefix, redirect, validation, Carbon and Guzzle issues).
+  `composer.json` constraints are unchanged; Symfony and other packages were not upgraded.
+- `composer audit --locked`: no advisories. PHPUnit (344 tests on SQLite), Pint, frontend build and all
+  8 Playwright tests passed. MySQL/MariaDB remain for the CI matrix.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -744,7 +753,6 @@ Mentor validation, review and evaluation rules are unchanged; super administrato
   to SSE/broadcasting if many users chat at once. Token estimates for the context budget are approximate
   (4 characters per token). Ollama's own concurrency (1) caps "Maximum concurrent generations".
 - Notification counters refresh by polling (30 s); no broadcasting server is used.
-- Composer audit: pending framework/Carbon/Guzzle security updates (see 2026-12-11 entry).
 - Laravel Boost (referenced in CLAUDE.md) was not installed: `boost:install`
   regenerates AGENTS.md and the project guidelines.
 

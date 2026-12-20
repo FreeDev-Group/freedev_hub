@@ -29,6 +29,12 @@ enum Permission: string
     case ViewResources = 'resources.view';
     case UseAi = 'ai.use';
     case ManageAi = 'ai.manage';
+    /** Organization-wide follow-up: onboarding, plans, meetings, engagement, cohort objectives (read). */
+    case MonitorMentorship = 'mentorship.monitor';
+    /** Onboarding checklist and initial assessment criteria. */
+    case ConfigureMentorship = 'mentorship.configure';
+    case ManageMeetings = 'meetings.manage';
+    case ManageCohortObjectives = 'cohort-objectives.manage';
 
     /**
      * @return list<string>

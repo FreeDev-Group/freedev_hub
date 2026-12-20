@@ -24,6 +24,7 @@ rm -f "$DB_DATABASE" "$APP_ROUTES_CACHE"
 touch "$DB_DATABASE"
 php artisan migrate --force --no-interaction --quiet
 php artisan db:seed --class=RolesAndPermissionsSeeder --force --no-interaction --quiet
+php artisan db:seed --class=MentorshipReferenceSeeder --force --no-interaction --quiet
 php artisan tinker --execute '
     $user = App\Models\User::forceCreate(["name" => "E2E Root", "email" => "root@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
     $user->syncRoles([App\Enums\Role::SuperAdmin->value]);
@@ -32,7 +33,13 @@ php artisan tinker --execute '
     $mentor = App\Models\User::forceCreate(["name" => "E2E Mentor", "email" => "mentor@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
     $mentor->syncRoles([App\Enums\Role::Mentor->value]);
     $admin = App\Models\User::forceCreate(["name" => "E2E Admin", "email" => "admin@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
-    $admin->syncRoles([App\Enums\Role::Admin->value]);'
+    $admin->syncRoles([App\Enums\Role::Admin->value]);
+    // Dedicated pair for mentorship meetings (meetings.spec.js), so other specs keep an unassigned mentor.
+    $coach = App\Models\User::forceCreate(["name" => "E2E Coach", "email" => "coach@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
+    $coach->syncRoles([App\Enums\Role::Mentor->value]);
+    $learner = App\Models\User::forceCreate(["name" => "E2E Learner", "email" => "learner@e2e.test", "password" => "e2e-password-123", "locale" => "en", "is_active" => true, "activated_at" => now()]);
+    $learner->syncRoles([App\Enums\Role::Mentee->value]);
+    App\Models\Mentorship::create(["mentor_id" => $coach->id, "mentee_id" => $learner->id, "started_at" => now()]);'
 
 php artisan route:cache --quiet
 php artisan system:verify-livewire

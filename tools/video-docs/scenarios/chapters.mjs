@@ -57,6 +57,11 @@ export const walkthroughs = {
         })
         await d.scene('notifications', async () => { await d.goto('/notifications'); await d.highlight(d.page.locator('#main-content h1').first()) })
     },
+    async followup(d) {
+        await d.scene('meetings', async () => { await d.goto('/meetings'); await d.highlight(d.page.locator('#main-content h1').first()) })
+        await d.scene('plans', async () => { await d.goto('/plans'); await d.highlight(d.page.locator('#main-content h1').first()) })
+        await d.scene('engagement', async () => { await d.goto('/engagement'); await d.scroll(220) })
+    },
     async projects(d) {
         await d.scene('board', async () => { await d.goto(`/projects/${d.fixtures.project}`); await expect(d.page.getByText('Community website').first()).toBeVisible() })
         await d.scene('list', async () => {

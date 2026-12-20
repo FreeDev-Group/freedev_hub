@@ -35,6 +35,12 @@
     "status": ["The invitation status shows whether it is pending, sent, undelivered or activated.", "Pending invitations can be resent, within the usual limits. An existing account is never modified: ask an administrator instead."],
     "notifications": ["Your notifications tell you when an invitation is delivered or fails, and when the mentee activates the account.", "Administrators are informed automatically; no approval step is needed."]
   },
+  "followup": {
+    "title": "Following up with your mentees",
+    "meetings": ["Schedule one-on-one or group meetings from the Meetings page; times are shown in each person’s time zone.", "Conflicts are refused, participants are notified and reminded, and after the meeting you publish a report with follow-up actions. Your private notes stay encrypted and visible to you only."],
+    "plans": ["Individual development plans link existing goals, competencies, training and projects.", "Progress only counts validated work and mentor assessments, and the mentee can reply with feedback."],
+    "engagement": ["The engagement page explains why a mentee may need attention: missing reports, overdue work, blockers or no recent activity.", "These are follow-up signals, not scores, and GitHub activity is never used. Acknowledge and resolve alerts to keep a follow-up history."]
+  },
   "projects": {
     "title": "Projects and tasks",
     "board": ["The project board makes work and blockers visible to the team.", "Review and validation are explicit stages, not automatic consequences of moving a task."],

@@ -40,7 +40,7 @@ class Show extends Component
         $this->authorize('viewMenteeProfile', $mentee);
         $this->mentee = $mentee;
 
-        if (! in_array($this->tab, ['overview', 'competencies', 'training'], true)) {
+        if (! in_array($this->tab, ['overview', 'onboarding', 'assessments', 'plans', 'competencies', 'training'], true)) {
             $this->tab = 'overview';
         }
     }

@@ -38,6 +38,19 @@ enum NotificationType: string
     case CompetencyAssessed = 'competency_assessed';
     case EvaluationPublished = 'evaluation_published';
 
+    // Mentoring and follow-up (Phase 11).
+    case OnboardingProgress = 'onboarding_progress';
+    case OnboardingCompleted = 'onboarding_completed';
+    case OnboardingReminder = 'onboarding_reminder';
+    case InitialAssessmentPublished = 'initial_assessment_published';
+    case DevelopmentPlan = 'development_plan';
+    case MeetingScheduled = 'meeting_scheduled';
+    case MeetingReminder = 'meeting_reminder';
+    case MeetingReport = 'meeting_report';
+    case ActionItemAssigned = 'action_item_assigned';
+    case EngagementAlert = 'engagement_alert';
+    case CohortObjective = 'cohort_objective';
+
     // Deadlines and reminders.
     case DeadlineReminder = 'deadline_reminder';
     case Overdue = 'overdue';
@@ -49,6 +62,8 @@ enum NotificationType: string
             self::ProjectCreated, self::ProjectMembership, self::TaskAssigned, self::TaskBlocker, self::TaskComment, self::MilestoneCompleted, self::ProjectClosed => NotificationCategory::Projects,
             self::TrainingAssigned, self::WeeklyReportSubmitted, self::WeeklyReportReviewed, self::DevelopmentGoal => NotificationCategory::Training,
             self::WorkSubmitted, self::SubmissionReviewed, self::CompetencyAssessed, self::EvaluationPublished => NotificationCategory::Reviews,
+            self::InitialAssessmentPublished => NotificationCategory::Reviews,
+            self::OnboardingProgress, self::OnboardingCompleted, self::OnboardingReminder, self::DevelopmentPlan, self::MeetingScheduled, self::MeetingReminder, self::MeetingReport, self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective => NotificationCategory::Mentoring,
             self::DeadlineReminder, self::Overdue => NotificationCategory::Deadlines,
         };
     }
@@ -78,6 +93,17 @@ enum NotificationType: string
             self::EvaluationPublished => __('Published evaluations'),
             self::DeadlineReminder => __('Deadline reminders'),
             self::Overdue => __('Overdue work'),
+            self::OnboardingProgress => __('Onboarding progress'),
+            self::OnboardingCompleted => __('Completed onboarding'),
+            self::OnboardingReminder => __('Onboarding reminders'),
+            self::InitialAssessmentPublished => __('Initial assessments'),
+            self::DevelopmentPlan => __('Development plans'),
+            self::MeetingScheduled => __('Meeting changes'),
+            self::MeetingReminder => __('Meeting reminders'),
+            self::MeetingReport => __('Meeting reports'),
+            self::ActionItemAssigned => __('Follow-up actions'),
+            self::EngagementAlert => __('Engagement alerts'),
+            self::CohortObjective => __('Cohort objectives'),
         };
     }
 
@@ -107,6 +133,17 @@ enum NotificationType: string
             self::EvaluationPublished => __('Project evaluation'),
             self::DeadlineReminder => __('Deadline reminder'),
             self::Overdue => __('Overdue work'),
+            self::OnboardingProgress => __('Onboarding progress'),
+            self::OnboardingCompleted => __('Onboarding completed'),
+            self::OnboardingReminder => __('Onboarding reminder'),
+            self::InitialAssessmentPublished => __('Initial assessment'),
+            self::DevelopmentPlan => __('Development plan'),
+            self::MeetingScheduled => __('Mentorship meeting'),
+            self::MeetingReminder => __('Meeting reminder'),
+            self::MeetingReport => __('Meeting report'),
+            self::ActionItemAssigned => __('Follow-up action'),
+            self::EngagementAlert => __('Engagement alert'),
+            self::CohortObjective => __('Cohort objective'),
         };
     }
 
@@ -135,6 +172,17 @@ enum NotificationType: string
             self::EvaluationPublished => __('When a project evaluation about you or your mentee is published.'),
             self::DeadlineReminder => __('The day before an assigned task or training is due.'),
             self::Overdue => __('When assigned work you follow passes its due date.'),
+            self::OnboardingProgress => __('When a mentee completes a required onboarding step or is ready for approval.'),
+            self::OnboardingCompleted => __("When a mentee's onboarding is approved."),
+            self::OnboardingReminder => __('When required onboarding steps are still incomplete.'),
+            self::InitialAssessmentPublished => __('When your mentor publishes an initial competency assessment.'),
+            self::DevelopmentPlan => __('When a development plan is assigned, updated or closed, or receives feedback.'),
+            self::MeetingScheduled => __('When a meeting you take part in is scheduled, rescheduled or cancelled.'),
+            self::MeetingReminder => __('Before a meeting you take part in starts.'),
+            self::MeetingReport => __('When the report of a meeting you took part in is published.'),
+            self::ActionItemAssigned => __('When a follow-up action from a meeting is assigned to you.'),
+            self::EngagementAlert => __('When a mentee you follow needs attention or a follow-up.'),
+            self::CohortObjective => __('When you are responsible for a cohort objective, or one is achieved.'),
         };
     }
 
@@ -163,6 +211,17 @@ enum NotificationType: string
             self::EvaluationPublished => 'clipboard-document-check',
             self::DeadlineReminder => 'clock',
             self::Overdue => 'exclamation-triangle',
+            self::OnboardingProgress => 'list-bullet',
+            self::OnboardingCompleted => 'check-circle',
+            self::OnboardingReminder => 'bell-alert',
+            self::InitialAssessmentPublished => 'clipboard-document-list',
+            self::DevelopmentPlan => 'map',
+            self::MeetingScheduled => 'calendar-days',
+            self::MeetingReminder => 'clock',
+            self::MeetingReport => 'document-check',
+            self::ActionItemAssigned => 'clipboard-document-check',
+            self::EngagementAlert => 'exclamation-circle',
+            self::CohortObjective => 'trophy',
         };
     }
 
@@ -175,6 +234,7 @@ enum NotificationType: string
         return in_array($this, [
             self::InvitationDelivery, self::TaskAssigned, self::TaskBlocker, self::TrainingAssigned,
             self::WeeklyReportSubmitted, self::WorkSubmitted, self::SubmissionReviewed, self::Overdue,
+            self::OnboardingReminder, self::ActionItemAssigned, self::EngagementAlert,
         ], true);
     }
 
@@ -190,12 +250,16 @@ enum NotificationType: string
             Role::Admin => [
                 self::MenteeCreated, self::InvitationDelivery, self::AccountActivated,
                 self::ProjectCreated, self::TaskBlocker, self::ProjectClosed,
+                self::OnboardingCompleted, self::MeetingScheduled, self::MeetingReminder, self::MeetingReport,
+                self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective, self::Overdue,
             ],
             Role::Mentor => [
                 self::InvitationDelivery, self::AccountActivated, self::MentorAssigned, self::MentorshipEnded,
                 self::ProjectMembership, self::TaskBlocker, self::TaskComment, self::MilestoneCompleted, self::ProjectClosed,
                 self::WeeklyReportSubmitted,
                 self::WorkSubmitted, self::EvaluationPublished,
+                self::OnboardingProgress, self::DevelopmentPlan, self::MeetingScheduled, self::MeetingReminder,
+                self::MeetingReport, self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective,
                 self::Overdue,
             ],
             Role::Mentee => [
@@ -203,6 +267,8 @@ enum NotificationType: string
                 self::ProjectMembership, self::TaskAssigned, self::TaskBlocker, self::TaskComment, self::MilestoneCompleted, self::ProjectClosed,
                 self::TrainingAssigned, self::WeeklyReportReviewed, self::DevelopmentGoal,
                 self::SubmissionReviewed, self::CompetencyAssessed, self::EvaluationPublished,
+                self::OnboardingCompleted, self::OnboardingReminder, self::InitialAssessmentPublished, self::DevelopmentPlan,
+                self::MeetingScheduled, self::MeetingReminder, self::MeetingReport, self::ActionItemAssigned,
                 self::DeadlineReminder, self::Overdue,
             ],
             default => [],

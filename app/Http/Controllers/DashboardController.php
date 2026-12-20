@@ -12,6 +12,7 @@ use App\Models\TrainingAssignment;
 use App\Models\User;
 use App\Models\WeeklyReport;
 use App\Services\MenteeProgress;
+use App\Services\Mentorship\MentorshipOverview;
 use App\Services\PlatformAnalytics;
 use App\Support\ReviewQueue;
 use Illuminate\Contracts\View\View;
@@ -27,9 +28,9 @@ class DashboardController extends Controller
 
         return match ($user->primaryRole()) {
             Role::SuperAdmin => redirect()->route('system.dashboard'),
-            Role::Admin => $this->admin(app(PlatformAnalytics::class)),
-            Role::Mentor => $this->mentor($user),
-            Role::Mentee => $this->mentee($user),
+            Role::Admin => $this->admin(app(PlatformAnalytics::class))->with('mentorship11', app(MentorshipOverview::class)->admin($user)),
+            Role::Mentor => $this->mentor($user)->with('mentorship11', app(MentorshipOverview::class)->mentor($user)),
+            Role::Mentee => $this->mentee($user)->with('mentorship11', app(MentorshipOverview::class)->mentee($user)),
             null => view('dashboard.unassigned'),
         };
     }

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['mentee_id', 'skill_id', 'assessor_id', 'level', 'comment', 'evidence_url', 'assessed_at'])]
+#[Fillable(['mentee_id', 'skill_id', 'assessor_id', 'level', 'comment', 'evidence_url', 'initial_assessment_id', 'assessed_at'])]
 class SkillAssessment extends Model
 {
     /** @use HasFactory<SkillAssessmentFactory> */

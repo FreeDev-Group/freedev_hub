@@ -6,6 +6,7 @@ export const chapters = {
     mentorship: { role: 'admin', steps: ['cohorts', 'assignments'] },
     oversight: { role: 'admin', steps: ['center', 'preferences'] },
     mentees: { role: 'mentor', steps: ['create', 'status', 'notifications'] },
+    followup: { role: 'mentor', steps: ['meetings', 'plans', 'engagement'] },
     projects: { role: 'mentor', steps: ['board', 'list', 'milestones'] },
     reviews: { role: 'mentor', steps: ['evidence', 'approve'] },
     learning: { role: 'mentee', steps: ['training', 'competencies'] },
@@ -19,7 +20,7 @@ export const chapters = {
 export const scenarios = {
     overview: { file: 'platform-overview', chapters: Object.keys(chapters) },
     admin: { file: 'administrator-guide', chapters: ['introduction', 'dashboard', 'users', 'mentorship', 'oversight', 'resources'] },
-    mentor: { file: 'mentor-guide', chapters: ['introduction', 'mentees', 'projects', 'reviews', 'github', 'resources'] },
+    mentor: { file: 'mentor-guide', chapters: ['introduction', 'mentees', 'followup', 'projects', 'reviews', 'github', 'resources'] },
     mentee: { file: 'mentee-guide', chapters: ['introduction', 'learning', 'evaluations', 'resources', 'ai'] },
     ai: { file: 'ai-guide', chapters: ['ai'] },
 }

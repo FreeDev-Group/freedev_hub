@@ -139,4 +139,6 @@
         </x-ui.panel>
         @endfeature
     </div>
+
+    @include('dashboard.partials.mentorship-mentor')
 </x-layouts::app>

@@ -120,4 +120,6 @@
             </x-ui.table>
         @endif
     </x-ui.panel>
+
+    @include('dashboard.partials.mentorship-admin')
 </x-layouts::app>

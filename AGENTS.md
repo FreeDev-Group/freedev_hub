@@ -173,6 +173,28 @@ measurements of competency or productivity.
 
 The platform must work without GitHub integration.
 
+### Advanced Mentorship Management (Phase 11)
+
+- Onboarding: configurable checklist (automatic, mentee or mentor steps)
+  closed by the active mentor's approval; GitHub only when the learning
+  path requires it; reminders; never validates competencies.
+- Initial assessment: configurable criteria and catalog skills, draft →
+  published (final), compared with later competency assessments.
+- Individual development plans: Draft, Active, On hold, Completed,
+  Archived; items reference existing goals, skills, training, learning
+  paths, tasks and projects; progress from validated work only.
+- Mentorship meetings: types, participants, time zones, conflicts,
+  reminders, reports, encrypted author-only private notes, follow-up
+  action items, attachments. Ready for a future BigBlueButton provider.
+- Engagement monitoring: explainable indicators from platform activity
+  (not GitHub), one open alert per mentee, acknowledge/resolve history.
+  Signals, never competency or performance scores.
+- Cohort objectives: targets, deadlines, responsible mentors, collective
+  progress and cohort comparison.
+
+Thresholds live in `config/mentorship.php`. Mentor access always follows
+active mentorships.
+
 ### Mentee Progress Card
 
 Each mentee has an individual development profile:
@@ -248,6 +270,13 @@ Main entities:
 - github_activities
 - development_goals
 - weekly_reports
+- onboarding_steps, mentee_onboardings, onboarding_step_completions
+- assessment_criteria, initial_assessments, initial_assessment_scores
+- development_plans, development_plan_items, development_plan_notes
+- meetings, meeting_participants, meeting_changes, meeting_reports,
+  meeting_private_notes, meeting_attachments, meeting_action_items
+- engagement_alerts
+- cohort_objectives, cohort_objective_items, cohort_objective_mentor
 - notifications
 - audit_logs
 
@@ -453,6 +482,9 @@ Phase 07: Mentee progress cards and dashboards.
 Phase 08: Super Administrator and System Administration.
 Phase 09: GitHub integration.
 Phase 10: Testing, security and deployment.
+Phase 11: Advanced mentorship management (onboarding, initial
+assessment, development plans, meetings and reports, engagement
+monitoring, cohort objectives).
 
 Implement incrementally.
 Each phase must be functional and tested.

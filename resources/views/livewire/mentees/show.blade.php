@@ -12,15 +12,24 @@
         </x-slot:actions>
     </x-ui.page-header>
 
-    <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" class="mb-6 w-fit" :aria-label="__('Sections')">
+    <flux:radio.group wire:model.live="tab" variant="segmented" size="sm" class="mb-6 w-fit max-w-full overflow-x-auto" :aria-label="__('Sections')">
         <flux:radio value="overview" :label="__('Overview')" />
+        <flux:radio value="onboarding" :label="__('Onboarding')" />
+        <flux:radio value="assessments" :label="__('Initial assessment')" />
+        <flux:radio value="plans" :label="__('Development plans')" />
         <flux:radio value="competencies" :label="__('Competencies')" />
         <flux:radio value="training" :label="__('Training')" />
     </flux:radio.group>
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
-        @if ($tab === 'competencies')
+        @if ($tab === 'onboarding')
+            @livewire(\App\Livewire\Mentees\Onboarding::class, ['mentee' => $mentee], key('onboarding-'.$mentee->id))
+        @elseif ($tab === 'assessments')
+            @livewire(\App\Livewire\Mentees\Assessments::class, ['mentee' => $mentee], key('assessments-'.$mentee->id))
+        @elseif ($tab === 'plans')
+            @livewire(\App\Livewire\Mentees\Plans::class, ['mentee' => $mentee], key('plans-'.$mentee->id))
+        @elseif ($tab === 'competencies')
             @livewire(\App\Livewire\Mentees\Competencies::class, ['mentee' => $mentee], key('competencies-'.$mentee->id))
         @elseif ($tab === 'training')
             @livewire(\App\Livewire\Mentees\Trainings::class, ['mentee' => $mentee], key('trainings-'.$mentee->id))

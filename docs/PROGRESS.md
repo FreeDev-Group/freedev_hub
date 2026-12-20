@@ -18,6 +18,7 @@ Status: Not yet deployed — remaining root steps (docs/DEPLOYMENT.md §3), firs
 - [x] Phase 08 — Super Administrator & System Administration
 - [x] Phase 09 — GitHub Integration (verified with HTTP fakes; live check pending)
 - [ ] Phase 10 — Production Readiness (CI/CD, deployment and backups implemented; server provisioning and live verification pending)
+- [x] Phase 11 — Advanced Mentorship Management (tested on SQLite; MySQL/MariaDB via CI; not deployed)
 
 ## Completed Work
 
@@ -719,6 +720,74 @@ Mentor validation, review and evaluation rules are unchanged; super administrato
 - `composer audit --locked`: no advisories. PHPUnit (344 tests on SQLite), Pint, frontend build and all
   8 Playwright tests passed. MySQL/MariaDB remain for the CI matrix.
 
+### Phase 11 — Advanced mentorship management (2026-12-20)
+
+Existing validation, review, evaluation and progress rules are unchanged. ADR-030 to ADR-035.
+
+- 11.1 Onboarding: configurable checklist (`onboarding_steps`; seeded defaults: account activation, profile
+  incl. time zone, GitHub connection, initial assessment, FreeDev resources, development goals, initial training
+  or learning path) closed by the mentor's approval (`ApproveOnboarding`, audited). Steps are automatic (platform
+  check, recorded by `SyncOnboarding`), mentee-confirmed or mentor-confirmed. GitHub applies only when the mentor
+  sets "Require GitHub" on the mentee's onboarding. Mentee profile tab "Onboarding", Mentoring → Onboarding page
+  (mentor: own active mentees; admin: all, cohort filter). Existing mentees are backfilled as completed. Mentors are
+  notified per required step and once when ready; mentees get reminders after 3 days, then weekly. Approval never
+  creates competency assessments.
+- 11.2 Initial assessment: configurable criteria (7 seeded) plus optional catalog skills; draft → published
+  (final, audited), date, assessor, evidence URL, learning objectives, summary, recommendations; names snapshotted.
+  Skill rows are added to `skill_assessments` (`initial_assessment_id`) on publication; comparison with the latest
+  later assessment. Only the active mentor (`assessCompetencies`) may assess; mentees never see drafts.
+- 11.3 Development plans: Draft/Active/On hold/Completed/Archived with allowed transitions, one active plan per
+  mentee, activation needs ≥ 1 item, completion needs a closing note. Items reference existing goals, skills (target
+  level), training (optional assignment through the existing action), learning paths, tasks and projects — nothing is
+  copied. Progress = achieved goals, validated training/tasks/paths, published project evaluations, mentor
+  assessments at target level. Mentee feedback / mentor recommendations thread. Pages: Development plans, plan page,
+  mentee profile tab.
+- 11.4 Meetings: 7 types; title, description, agenda, organizer, participants (one-on-one = exactly one), start/end
+  entered in the organizer's time zone (`users.timezone`, new Profile setting) and stored in the app time zone,
+  location or external URL. Statuses Scheduled/Rescheduled/Completed/Cancelled with a change history. Conflicts
+  (organizer and participants) refused under row locks. Participants notified on creation, reschedule and
+  cancellation; reminders 24 h and 1 h before (configurable). Calendar type "Mentor meetings". `provider` /
+  `provider_reference` columns (default `external`) for a future BigBlueButton integration; no video server.
+- 11.5 Reports: summary, challenges, progress observations, mentor feedback, decisions, recommendations, attachments
+  (private disk, policy-checked download), draft visible to the organizer only, publication final and notified. Action
+  items (Pending/In progress/Completed/Cancelled) for attendees, optional task/goal link, notified on publication,
+  overdue reminders once per due date. Private notes: encrypted, per author, never in reports or other responses.
+- 11.6 Engagement: `EngagementMonitor` (fixed query count) with explainable indicators — last platform activity,
+  missing weekly reports, overdue tasks/training, blockers, stale goals, missed meetings, training not started,
+  onboarding delay; statuses Active/Needs attention/Follow-up required/Inactive. GitHub is not an input. Daily
+  `MonitorEngagement`: one open alert per mentee, escalation only when worse, auto-resolution, cooldown after a manual
+  resolution; acknowledge/resolve with a note; history flyout. Signals, not scores.
+- 11.7 Cohort objectives: admin-defined objectives per cohort with targets (skills with level, training, learning
+  paths, projects), expected achievements, deadline, responsible mentors; progress = share of the cohort's active
+  mentees who completed each target; cohort comparison. Mentors see objectives of their own cohort, their active
+  mentees' cohorts and those they are responsible for; responsible mentors can mark an objective achieved.
+- Dashboards (`MentorshipOverview`): admin — onboarding in progress/delayed/completed, active plans, meetings this
+  week, engagement alerts by status and mentees needing follow-up, upcoming meetings, cohort objective progress;
+  mentor — mentees needing attention, onboarding, upcoming meetings, pending follow-up actions, active plans, cohort
+  objectives; mentee — onboarding checklist, active plan with validated progress, upcoming meetings, own follow-up
+  actions. Counts come from records; empty states otherwise. Quick action "Schedule meeting".
+- Permissions: `mentorship.monitor`, `mentorship.configure`, `cohort-objectives.manage` (admin), `meetings.manage`
+  (admin, mentor); policies for onboarding, initial assessments, plans, meetings, action items, attachments, alerts
+  and cohort objectives. Mentor access is always derived from active mentorships (former mentors lose it).
+- Notifications: category "Mentoring and follow-up"; types onboarding progress/completed/reminder, initial
+  assessment published, development plan, meeting scheduled/reminder/report, follow-up action, engagement alert,
+  cohort objective; overdue actions reuse "Overdue work". Super administrators receive none of them.
+- Scheduled commands: `mentorship:onboarding` (hourly), `mentorship:meeting-reminders` (every 15 min),
+  `mentorship:action-items` (daily 08:15), `mentorship:engagement` (daily 07:00); idempotent, `withoutOverlapping`.
+- Migrations `2026_12_20_000001`…`000006` (additive; `users.timezone`, `skill_assessments.initial_assessment_id`).
+  Config `config/mentorship.php` (env overrides listed in `.env.example`). Reference seeder `MentorshipReferenceSeeder`
+  (run by `deploy/deploy.sh`, `DatabaseSeeder` and the video seed).
+- Translations: 555 French strings, including seeded steps and criteria. Video documentation: new `followup`
+  chapter (mentor guide) with EN/FR narration; not rendered locally.
+- Tests: `tests/Feature/Mentorship/Advanced/` (58 tests: onboarding, initial assessment, plans, meetings/reports/
+  action items, engagement, cohort objectives, dashboards) and `tests/e2e/meetings.spec.js` (2). Updated
+  `NavigationTest` expectations. PHPUnit 402 tests on SQLite, Pint, frontend build, `npm audit`, all 10 Playwright
+  tests passed. MySQL/MariaDB: CI matrix only (no local server).
+- Dependencies: `composer audit` reported 34 advisories in guzzle and Symfony components; updated within the
+  existing constraints (guzzle 8.8.1, psr7 3.7.0, Symfony 8.1 → 8.2); `composer audit --locked` clean afterwards.
+- Deployment: deploy as usual — `deploy.sh` runs the migrations and the reference seeders (permissions and onboarding
+  defaults); the existing cron scheduler runs the new commands. Optionally set thresholds in `.env`.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -733,9 +802,16 @@ Mentor validation, review and evaluation rules are unchanged; super administrato
   formatting helpers (or install `php-intl` on servers).
 - Platform-wide notification settings (AGENTS.md §9 General Settings) are
   not implemented; delivery is controlled per user only.
-- Calendar has no mentor meetings, training sessions, evaluation deadlines
-  or internal events: no such dated entities exist yet, so these types are
-  hidden rather than simulated.
+- Calendar has no training sessions, evaluation deadlines or internal events:
+  no such dated entities exist yet, so these types are hidden rather than
+  simulated (mentor meetings are shown since Phase 11).
+- Phase 11: meeting times use the organizer's time zone; participants without a
+  time zone see the platform default. No recurring meetings, calendar invites
+  (ICS) or video-conferencing integration. Meeting attachments are limited to the
+  report author's uploads. Engagement thresholds are environment settings (not
+  editable in the UI). Cohort progress counts the cohort's active mentees at read
+  time, so it changes when membership changes. Onboarding steps added later do
+  not reopen completed onboardings.
 - Bulk actions on tables are not implemented (no bulk workflow exists that
   is safe to batch); sorting is on the main admin/mentor tables only.
 - Search uses `LIKE '%term%'`, which cannot use indexes; fine at current

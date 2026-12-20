@@ -1,6 +1,11 @@
 <?php
 
+use App\Actions\Engagement\MonitorEngagement;
+use App\Actions\Meetings\SendActionItemReminders;
+use App\Actions\Meetings\SendMeetingReminders;
 use App\Actions\Notifications\SendDeadlineReminders;
+use App\Actions\Onboarding\SendOnboardingReminders;
+use App\Actions\Onboarding\SyncOnboarding;
 use App\Enums\Role;
 use App\Jobs\SyncGitHubRepository;
 use App\Models\GitHubSyncRun;
@@ -131,3 +136,31 @@ Artisan::command('ai:maintenance', function (AIChatService $chat) {
 })->purpose('Recover stale FreeDev AI generations and apply data retention');
 
 Schedule::command('ai:maintenance')->everyFiveMinutes()->withoutOverlapping();
+
+// ── Advanced mentorship management (Phase 11). Every command is idempotent (event keys, unique rows).
+
+Artisan::command('mentorship:onboarding', function (SyncOnboarding $sync, SendOnboardingReminders $reminders) {
+    $this->info($sync->handle().' automatic onboarding step(s) recorded.');
+    $this->info($reminders->handle().' onboarding reminder(s) checked.');
+})->purpose('Record automatic onboarding steps, notify mentors and remind mentees of incomplete onboarding');
+
+Schedule::command('mentorship:onboarding')->hourly()->withoutOverlapping();
+
+Artisan::command('mentorship:meeting-reminders', function (SendMeetingReminders $action) {
+    $this->info($action->handle().' upcoming meeting(s) checked.');
+})->purpose('Remind participants before mentorship meetings start');
+
+Schedule::command('mentorship:meeting-reminders')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('mentorship:action-items', function (SendActionItemReminders $action) {
+    $this->info($action->handle().' overdue follow-up action(s) checked.');
+})->purpose('Notify assignees and organizers of overdue follow-up actions');
+
+Schedule::command('mentorship:action-items')->dailyAt('08:15')->withoutOverlapping();
+
+Artisan::command('mentorship:engagement', function (MonitorEngagement $action) {
+    $counts = $action->handle();
+    $this->info("{$counts['created']} alert(s) raised, {$counts['escalated']} escalated, {$counts['resolved']} resolved automatically.");
+})->purpose('Evaluate mentee engagement indicators and raise follow-up alerts');
+
+Schedule::command('mentorship:engagement')->dailyAt('07:00')->withoutOverlapping();

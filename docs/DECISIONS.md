@@ -299,3 +299,63 @@ Reason: least privilege for mentors with a complete audit trail; one place for r
 instead of per-action ad hoc lists; a database unique key is idempotent across SQLite, MySQL and MariaDB
 whatever channels the recipient enabled (in-app history alone cannot deduplicate e-mail-only users), and
 JSON boolean comparison differs between MySQL and MariaDB.
+
+## ADR-030 — Onboarding: computed checks, recorded completions, mentor approval
+
+Decision: the checklist is configuration (`onboarding_steps`, archived rather than deleted) and each mentee has
+one `mentee_onboardings` row. Automatic steps are evaluated from platform records (activation, profile with time
+zone, GitHub account, published initial assessment, development goal, training assignment) and recorded once by
+`SyncOnboarding`; manual steps are confirmed by the mentee or the mentor. GitHub applies only when the mentor marks
+the mentee's path as requiring it. Only the active mentor's approval completes onboarding; approval never writes
+competency assessments. Mentees existing before Phase 11 are backfilled as completed (`backfilled`).
+Reason: one source of truth for facts the platform already knows, an explicit human decision at the end, no
+reminders to accounts that were onboarded before the feature, and no competency inference from onboarding.
+
+## ADR-031 — Plan and cohort targets reference existing records without a morph map
+
+Decision: development-plan and cohort-objective items store `item_type` (`PlanItemType`) + `item_id`, unique per
+plan/objective, validated against the mentee (goals, tasks, projects) or the catalog (skills, training, learning
+paths). Progress is computed on read by `AchievementEvaluator` (batched per type): achieved goals, validated
+training and tasks, fully validated learning paths, published project evaluations, latest mentor assessment at or
+above the target level. Plan status never validates anything.
+Reason: no duplicated goals or training; the existing Relation morph map (task, training assignment) stays
+untouched; official progress keeps the Phase 07 rule (ADR-018) of validated achievements only.
+
+## ADR-032 — Meetings stored in the application time zone, entered in the user's
+
+Decision: `users.timezone` (nullable, platform default otherwise); meeting times are parsed from the organizer's
+time zone, stored in the application time zone with the organizer's zone recorded, and displayed in each viewer's.
+Conflicts are checked for organizer and participants inside a transaction that locks their user rows. Every change
+(created, updated, rescheduled with previous times, completed, cancelled with reason) is a `meeting_changes` row.
+`provider`/`provider_reference` (default `external` + URL) leave room for a BigBlueButton adapter without schema
+changes. Reminders and overdue notices are idempotent through `notification_dispatches` keys per window/due date.
+Reason: correct times across zones without per-row conversions in queries; race-free conflict checks on SQLite,
+MySQL and MariaDB; history kept; no video server in this phase.
+
+## ADR-033 — Private meeting notes are encrypted and author-only
+
+Decision: `meeting_private_notes` (unique per meeting and author) with an `encrypted` cast and the body hidden from
+serialization; read only by querying on the current user's id; mentees cannot write them. Reports have a separate
+draft/published lifecycle; drafts are visible to the organizer only; attachments use the private disk and a
+policy-checked controller.
+Reason: private notes can never leak through a report, a Livewire payload, a JSON response or a database dump read
+without the application key.
+
+## ADR-034 — Engagement indicators are explainable signals with one open alert
+
+Decision: `EngagementMonitor` computes indicators (each with value, threshold result and summary) from platform
+activity only; GitHub activity is not an input. Status: Inactive when quiet beyond `inactive_after_days`,
+Follow-up required at `follow_up_signals` triggered indicators, Needs attention at one. `engagement_alerts` keeps
+history; `open_mentee_id` (nullable unique, cleared on resolution) enforces one unresolved alert per mentee on every
+database. Alerts escalate (and notify) only when worse, auto-resolve when back to normal, and respect a cooldown
+after a manual resolution. Thresholds are configuration (`config/mentorship.php`).
+Reason: mentors see why a mentee is flagged; no duplicate notifications; never a competency or performance score.
+
+## ADR-035 — Mentorship permissions and scope
+
+Decision: new permissions `mentorship.monitor` (organizational read access), `mentorship.configure` (onboarding
+steps, criteria), `cohort-objectives.manage` (admin) and `meetings.manage` (admin, mentor). Mentor access to
+onboarding, assessments, plans, alerts and cohort objectives is derived from active mentorships at request time
+(`MentorshipScope`), so reassignment removes the former mentor's access immediately; administrators monitor but do
+not approve onboarding, write assessments or edit plans. Super administrators get no mentorship notifications.
+Reason: least privilege consistent with ADR-029; no stored access lists that could go stale.

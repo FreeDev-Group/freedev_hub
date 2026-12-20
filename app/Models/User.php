@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'locale', 'is_active', 'cohort_id'])]
+#[Fillable(['name', 'email', 'password', 'locale', 'timezone', 'is_active', 'cohort_id'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements HasLocalePreference
 {
@@ -175,6 +175,36 @@ class User extends Authenticatable implements HasLocalePreference
     public function developmentGoals(): HasMany
     {
         return $this->hasMany(DevelopmentGoal::class, 'mentee_id');
+    }
+
+    /** @return HasOne<MenteeOnboarding, $this> */
+    public function onboarding(): HasOne
+    {
+        return $this->hasOne(MenteeOnboarding::class, 'mentee_id');
+    }
+
+    /** @return HasMany<InitialAssessment, $this> */
+    public function initialAssessments(): HasMany
+    {
+        return $this->hasMany(InitialAssessment::class, 'mentee_id');
+    }
+
+    /** @return HasMany<DevelopmentPlan, $this> */
+    public function developmentPlans(): HasMany
+    {
+        return $this->hasMany(DevelopmentPlan::class, 'mentee_id');
+    }
+
+    /** Meetings the user is invited to (organized meetings: Meeting::involving()). @return BelongsToMany<Meeting, $this> */
+    public function meetings(): BelongsToMany
+    {
+        return $this->belongsToMany(Meeting::class, 'meeting_participants')->withPivot('attendance')->withTimestamps();
+    }
+
+    /** Time zone used to display and enter times: the user's own, else the platform's. */
+    public function timezoneName(): string
+    {
+        return $this->timezone ?: (string) config('app.timezone');
     }
 
     /** @return HasMany<WeeklyReport, $this> */

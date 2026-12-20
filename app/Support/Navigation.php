@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Models\DevelopmentPlan;
+use App\Models\Meeting;
 use App\Models\User;
 use App\Services\CalendarEvents;
 use App\Services\System\Features;
@@ -32,6 +34,8 @@ class Navigation
                 self::item('Training', 'trainings.index', 'academic-cap', Permission::ViewTrainingCatalog, 'trainings.*'),
                 self::item('Weekly reports', 'reports.index', 'document-text', Permission::SubmitWork, feature: Feature::WeeklyReports),
                 self::item('My progress', 'progress.show', 'chart-bar', Permission::ViewOwnProgress),
+                self::item('Meetings', 'meetings.index', 'calendar-days', active: 'meetings.*', when: fn (User $u) => $u->can('viewAny', Meeting::class)),
+                self::item('Development plans', 'plans.index', 'map', active: 'plans.*', when: fn (User $u) => $u->can('viewAny', DevelopmentPlan::class)),
                 self::item('Resource Center', 'resources.index', 'book-open', Permission::ViewResources, 'resources.*', Feature::ResourceCenter),
                 self::item('FreeDev AI', 'ai.index', 'sparkles', Permission::UseAi, 'ai.*', Feature::AiAssistant),
             ],
@@ -39,6 +43,9 @@ class Navigation
                 self::item('Mentees', 'mentees.index', 'user-group', Permission::ManageMentees, 'mentees.*'),
                 self::item('Review center', 'reviews.index', 'check-badge', Permission::ReviewSubmissions, 'reviews.*'),
                 self::item('Evaluations', 'evaluations.index', 'clipboard-document-check', Permission::EvaluateMentees, 'evaluations.*'),
+                self::item('Onboarding', 'onboarding.index', 'list-bullet', when: $follows = fn (User $u) => $u->can(Permission::ManageMentees->value) || $u->can(Permission::MonitorMentorship->value)),
+                self::item('Engagement', 'engagement.index', 'heart', when: $follows),
+                self::item('Cohort objectives', 'cohort-objectives.index', 'trophy', active: 'cohort-objectives.*', when: $follows),
             ],
             'System' => [
                 self::item('General settings', 'system.general', 'cog-6-tooth', Permission::ManageSystem),
@@ -57,6 +64,7 @@ class Navigation
                 self::item('Cohorts', 'admin.cohorts.index', 'rectangle-group', Permission::ManageCohorts, 'admin.cohorts.*'),
                 self::item('Skills', 'admin.skills.index', 'puzzle-piece', Permission::ManageSkills, 'admin.skills.*'),
                 self::item('Evaluation templates', 'admin.evaluation-templates.index', 'adjustments-horizontal', Permission::ManageEvaluationTemplates, 'admin.evaluation-templates.*'),
+                self::item('Onboarding and assessment', 'admin.mentorship-settings', 'list-bullet', Permission::ConfigureMentorship),
             ],
         ];
     }

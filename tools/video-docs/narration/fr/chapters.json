@@ -35,6 +35,12 @@
     "status": ["Le statut de l'invitation indique si elle est en attente, envoyée, non distribuée ou activée.", "Les invitations en attente peuvent être renvoyées, dans les limites habituelles. Un compte existant n'est jamais modifié : adressez-vous à un administrateur."],
     "notifications": ["Vos notifications vous indiquent quand une invitation est distribuée ou échoue, et quand le mentoré active son compte.", "Les administrateurs sont informés automatiquement ; aucune approbation n'est nécessaire."]
   },
+  "followup": {
+    "title": "Suivre vos mentorés",
+    "meetings": ["Planifiez des réunions individuelles ou de groupe depuis la page Réunions ; les heures s’affichent dans le fuseau horaire de chacun.", "Les conflits sont refusés, les participants sont prévenus et reçoivent un rappel, puis vous publiez un compte rendu avec des actions de suivi. Vos notes privées restent chiffrées et visibles par vous seul."],
+    "plans": ["Les plans de développement individuels associent objectifs, compétences, formations et projets existants.", "La progression ne compte que les travaux validés et les évaluations du mentor, et le mentoré peut répondre par un retour."],
+    "engagement": ["La page Engagement explique pourquoi un mentoré peut nécessiter de l’attention : rapports manquants, travaux en retard, blocages ou absence d’activité récente.", "Ce sont des signaux de suivi, pas des notes, et l’activité GitHub n’est jamais utilisée. Prenez en compte et résolvez les alertes pour garder un historique de suivi."]
+  },
   "projects": {
     "title": "Projets et tâches",
     "board": ["Le tableau du projet rend visibles le travail et les blocages de l'équipe.", "La revue et la validation sont des étapes explicites, jamais une conséquence automatique d'un déplacement."],

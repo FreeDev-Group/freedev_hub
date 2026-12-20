@@ -217,7 +217,7 @@ bash "$RELEASE/deploy/backup.sh" pre-deploy
 log "migrations and reference data"
 "$PHP_BIN" artisan migrate --force --no-interaction
 # Reference data only (idempotent); demo seeders are never run in production.
-for seeder in RolesAndPermissionsSeeder EvaluationTemplateSeeder ResourceCategorySeeder; do
+for seeder in RolesAndPermissionsSeeder EvaluationTemplateSeeder ResourceCategorySeeder MentorshipReferenceSeeder; do
     "$PHP_BIN" artisan db:seed --class="$seeder" --force --no-interaction --quiet
 done
 

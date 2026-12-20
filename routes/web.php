@@ -5,24 +5,35 @@ use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GitHubAccountController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\MeetingAttachmentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ResourceFileController;
 use App\Http\Controllers\SubmissionEvidenceController;
 use App\Http\Controllers\TaskAttachmentController;
 use App\Livewire\Admin\Cohorts\Index as CohortIndex;
 use App\Livewire\Admin\EvaluationTemplates\Index as EvaluationTemplateIndex;
+use App\Livewire\Admin\Mentorship\Settings as MentorshipSettings;
 use App\Livewire\Admin\Mentorships\Index as MentorshipIndex;
 use App\Livewire\Admin\Skills\Index as SkillIndex;
 use App\Livewire\Admin\Users\Form as UserForm;
 use App\Livewire\Admin\Users\Index as UserIndex;
 use App\Livewire\AI\Chat as AiChat;
+use App\Livewire\Assessments\Show as AssessmentShow;
 use App\Livewire\Calendar\Index as CalendarIndex;
+use App\Livewire\CohortObjectives\Index as CohortObjectiveIndex;
+use App\Livewire\CohortObjectives\Show as CohortObjectiveShow;
+use App\Livewire\Engagement\Index as EngagementIndex;
 use App\Livewire\Evaluations\Index as EvaluationIndex;
 use App\Livewire\Evaluations\Show as EvaluationShow;
 use App\Livewire\Inbox\Index as InboxIndex;
+use App\Livewire\Meetings\Index as MeetingIndex;
+use App\Livewire\Meetings\Show as MeetingShow;
 use App\Livewire\Mentees\Index as MenteeIndex;
 use App\Livewire\Mentees\Show as MenteeShow;
 use App\Livewire\Notifications\Index as NotificationIndex;
+use App\Livewire\Onboarding\Index as OnboardingIndex;
+use App\Livewire\Plans\Index as PlanIndex;
+use App\Livewire\Plans\Show as PlanShow;
 use App\Livewire\Progress\Show as ProgressShow;
 use App\Livewire\Projects\Index as ProjectIndex;
 use App\Livewire\Projects\Show as ProjectShow;
@@ -66,6 +77,18 @@ Route::middleware('auth')->group(function () {
     Route::get('progress/{mentee?}', ProgressShow::class)->name('progress.show');
     Route::get('weekly-reports', ReportIndex::class)->middleware('feature:weekly_reports')->name('reports.index');
 
+    // Advanced mentorship management (Phase 11; policies enforced in components).
+    Route::get('onboarding', OnboardingIndex::class)->name('onboarding.index');
+    Route::get('assessments/{assessment}', AssessmentShow::class)->name('assessments.show');
+    Route::get('plans', PlanIndex::class)->name('plans.index');
+    Route::get('plans/{plan}', PlanShow::class)->name('plans.show');
+    Route::get('meetings', MeetingIndex::class)->name('meetings.index');
+    Route::get('meetings/{meeting}', MeetingShow::class)->name('meetings.show');
+    Route::get('meeting-attachments/{attachment}', MeetingAttachmentController::class)->name('meeting-attachments.show');
+    Route::get('engagement', EngagementIndex::class)->name('engagement.index');
+    Route::get('cohort-objectives', CohortObjectiveIndex::class)->name('cohort-objectives.index');
+    Route::get('cohort-objectives/{objective}', CohortObjectiveShow::class)->name('cohort-objectives.show');
+
     // Projects and tasks.
     Route::get('projects', ProjectIndex::class)->name('projects.index');
     Route::get('projects/{project}', ProjectShow::class)->name('projects.show');
@@ -101,6 +124,7 @@ Route::middleware('auth')->group(function () {
         Route::get('mentorships', MentorshipIndex::class)->name('mentorships.index');
         Route::get('skills', SkillIndex::class)->name('skills.index');
         Route::get('evaluation-templates', EvaluationTemplateIndex::class)->name('evaluation-templates.index');
+        Route::get('mentorship-settings', MentorshipSettings::class)->name('mentorship-settings');
     });
 
     Route::redirect('settings', 'settings/profile');

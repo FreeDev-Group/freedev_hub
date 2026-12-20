@@ -33,6 +33,12 @@ class Cohort extends Model
         return $this->hasMany(User::class);
     }
 
+    /** @return HasMany<CohortObjective, $this> */
+    public function objectives(): HasMany
+    {
+        return $this->hasMany(CohortObjective::class);
+    }
+
     /**
      * @return HasMany<User, $this>
      */

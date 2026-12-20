@@ -13,6 +13,7 @@ use Database\Seeders\DemoReviewSeeder;
 use Database\Seeders\DemoSystemSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Database\Seeders\EvaluationTemplateSeeder;
+use Database\Seeders\MentorshipReferenceSeeder;
 use Database\Seeders\ResourceCategorySeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
@@ -28,7 +29,7 @@ if (User::exists()) {
 fake()->seed(20261207);
 Carbon::setTestNow('2026-12-07 10:00:00 UTC');
 Notification::fake();
-foreach ([RolesAndPermissionsSeeder::class, EvaluationTemplateSeeder::class, ResourceCategorySeeder::class,
+foreach ([RolesAndPermissionsSeeder::class, EvaluationTemplateSeeder::class, ResourceCategorySeeder::class, MentorshipReferenceSeeder::class,
     DemoUserSeeder::class, DemoCatalogSeeder::class, DemoProjectSeeder::class, DemoReviewSeeder::class,
     DemoEvaluationSeeder::class, DemoSystemSeeder::class] as $seeder) {
     $app->make($seeder)->run();

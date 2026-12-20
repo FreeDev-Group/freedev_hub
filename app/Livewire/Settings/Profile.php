@@ -16,6 +16,8 @@ class Profile extends Component
 
     public string $locale = '';
 
+    public string $timezone = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -23,6 +25,7 @@ class Profile extends Component
         $this->name = $user->name;
         $this->email = $user->email;
         $this->locale = $user->locale;
+        $this->timezone = (string) $user->timezone;
     }
 
     public function save(UpdateProfile $updateProfile): void
@@ -36,6 +39,7 @@ class Profile extends Component
             'name' => $this->name,
             'email' => $this->email,
             'locale' => $this->locale,
+            'timezone' => $this->timezone,
         ]);
 
         if ($localeChanged) {
@@ -52,6 +56,7 @@ class Profile extends Component
     {
         return view('livewire.settings.profile', [
             'locales' => Locale::cases(),
+            'timezones' => \DateTimeZone::listIdentifiers(),
         ])->title(__('Profile'));
     }
 }

@@ -21,7 +21,13 @@ class UpdateProfile
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'locale' => ['required', Rule::enum(Locale::class)],
+            // Used to show and enter meeting times; empty means the platform time zone.
+            'timezone' => ['sometimes', 'nullable', 'timezone:all'],
         ])->validate();
+
+        if (array_key_exists('timezone', $validated)) {
+            $validated['timezone'] = $validated['timezone'] ?: null;
+        }
 
         $user->fill($validated);
 

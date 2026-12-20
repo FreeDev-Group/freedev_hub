@@ -23,9 +23,9 @@ progression. GitHub activity is an indicator only and never validates work.
 
 ## Roles
 
-- **Administrator** — users, cohorts, mentorships, skills, evaluation templates, platform analytics.
-- **Mentor** — mentees, projects and tasks, training assignments, reviews, competency assessments, evaluations.
-- **Mentee** — assigned work, submissions with evidence, weekly reports, progress card.
+- **Administrator** — users, cohorts, mentorships, skills, evaluation templates, platform analytics; monitoring of onboarding, development plans, meetings and engagement; cohort objectives and onboarding/assessment settings.
+- **Mentor** — mentees, onboarding approval, initial assessments, development plans, mentorship meetings and reports, engagement follow-up, projects and tasks, training assignments, reviews, competency assessments, evaluations.
+- **Mentee** — onboarding checklist, development plan and feedback, meetings and follow-up actions, assigned work, submissions with evidence, weekly reports, progress card.
 - **Super administrator** — technical settings only (mail, integrations, features, resources, health, security, audit). 2FA mandatory.
 
 ## Local setup

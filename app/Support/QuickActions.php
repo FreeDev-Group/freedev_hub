@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\Feature;
 use App\Enums\Permission;
 use App\Models\Cohort;
+use App\Models\Meeting;
 use App\Models\Project;
 use App\Models\Resource;
 use App\Models\Training;
@@ -32,6 +33,7 @@ class QuickActions
             [$user->can('create', Project::class), __('New project'), 'folder-plus', fn () => route('projects.index', ['new' => 1])],
             [$user->can('manage', Training::class), __('New training'), 'academic-cap', fn () => route('trainings.index', ['new' => 1])],
             [$user->can(Permission::ReviewSubmissions->value), __('Review submissions'), 'check-badge', fn () => route('reviews.index')],
+            [$user->can('create', Meeting::class), __('Schedule meeting'), 'calendar-days', fn () => route('meetings.index', ['new' => 1])],
             [$user->can(Permission::EvaluateMentees->value), __('Write evaluations'), 'clipboard-document-check', fn () => route('evaluations.index')],
             [$user->can(Permission::SubmitWork->value), __('My training'), 'academic-cap', fn () => route('trainings.index', ['tab' => 'mine'])],
             [$user->can(Permission::SubmitWork->value) && $features->enabled(Feature::WeeklyReports), __('Write weekly report'), 'document-text', fn () => route('reports.index')],

@@ -3,17 +3,20 @@
 namespace App\Services;
 
 use App\Enums\GoalStatus;
+use App\Enums\MeetingStatus;
 use App\Enums\Permission;
 use App\Enums\ProjectStatus;
 use App\Enums\Role;
 use App\Enums\WorkStatus;
 use App\Models\Cohort;
 use App\Models\DevelopmentGoal;
+use App\Models\Meeting;
 use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TrainingAssignment;
 use App\Models\User;
+use App\Support\UserTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -38,6 +41,7 @@ class CalendarEvents
             'training' => __('Training deadlines'),
             'goal' => __('Development goals'),
             'cohort' => __('Cohort dates'),
+            'meeting' => __('Mentor meetings'),
         ];
     }
 
@@ -48,7 +52,7 @@ class CalendarEvents
      */
     public static function colors(): array
     {
-        return ['task' => 'bg-blue-500', 'milestone' => 'bg-violet-500', 'project' => 'bg-zinc-500', 'training' => 'bg-emerald-500', 'goal' => 'bg-amber-500', 'cohort' => 'bg-sky-500'];
+        return ['task' => 'bg-blue-500', 'milestone' => 'bg-violet-500', 'project' => 'bg-zinc-500', 'training' => 'bg-emerald-500', 'goal' => 'bg-amber-500', 'cohort' => 'bg-sky-500', 'meeting' => 'bg-rose-500'];
     }
 
     /**
@@ -68,6 +72,7 @@ class CalendarEvents
             'training' => $people,
             'goal' => $people,
             'cohort' => $user->can(Permission::ManageCohorts->value),
+            'meeting' => $user->can('viewAny', Meeting::class),
         ]));
     }
 
@@ -120,6 +125,17 @@ class CalendarEvents
                     }
                 }
             }
+        }
+
+        if (in_array('meeting', $types, true)) {
+            // Meetings the user organizes or attends, on the day they start in the user's time zone.
+            $events = $events->concat(Meeting::involving($user)->where('status', '!=', MeetingStatus::Cancelled)
+                ->where('starts_at', '<=', $to->endOfDay()->addDay()->toDateTimeString())->where('ends_at', '>=', $from->startOfDay()->subDay()->toDateTimeString())
+                ->limit(self::MAX_PER_TYPE)->get()
+                ->map(fn (Meeting $m) => [$m, UserTime::local($m->starts_at, $user)])
+                ->filter(fn ($pair) => $pair[1]->between($from->startOfDay(), $to->endOfDay()))
+                ->map(fn ($pair) => $this->event($pair[1]->toDateString(), 'meeting', $pair[0]->title, $pair[1]->format('H:i').' · '.$pair[0]->type->label(),
+                    route('meetings.show', $pair[0]), $pair[0]->status === MeetingStatus::Completed, false)));
         }
 
         return $events->sortBy([fn ($a, $b) => $a['date'] <=> $b['date'], fn ($a, $b) => $a['type'] <=> $b['type']])->values();

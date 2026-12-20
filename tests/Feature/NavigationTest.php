@@ -24,11 +24,12 @@ class NavigationTest extends TestCase
     public function test_items_are_filtered_by_role_permissions(): void
     {
         $this->assertEqualsCanonicalizing(
-            ['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'admin.users.index', 'admin.mentorships.index', 'admin.cohorts.index', 'admin.skills.index', 'admin.evaluation-templates.index', 'resources.index'],
+            ['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'admin.users.index', 'admin.mentorships.index', 'admin.cohorts.index', 'admin.skills.index', 'admin.evaluation-templates.index', 'resources.index',
+                'admin.mentorship-settings', 'meetings.index', 'plans.index', 'onboarding.index', 'engagement.index', 'cohort-objectives.index'],
             $this->routesFor(User::factory()->admin()->create()),
         );
-        $this->assertEqualsCanonicalizing(['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'mentees.index', 'reviews.index', 'evaluations.index', 'resources.index'], $this->routesFor(User::factory()->mentor()->create()));
-        $this->assertEqualsCanonicalizing(['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'reports.index', 'progress.show', 'resources.index'], $this->routesFor(User::factory()->mentee()->create()));
+        $this->assertEqualsCanonicalizing(['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'mentees.index', 'reviews.index', 'evaluations.index', 'resources.index', 'meetings.index', 'plans.index', 'onboarding.index', 'engagement.index', 'cohort-objectives.index'], $this->routesFor(User::factory()->mentor()->create()));
+        $this->assertEqualsCanonicalizing(['dashboard', 'inbox', 'calendar', 'projects.index', 'trainings.index', 'reports.index', 'progress.show', 'resources.index', 'meetings.index', 'plans.index'], $this->routesFor(User::factory()->mentee()->create()));
     }
 
     public function test_users_without_role_only_see_dashboard(): void

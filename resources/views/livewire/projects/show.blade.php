@@ -5,6 +5,9 @@
             @if ($project->isClosed())
                 <flux:badge size="sm" color="green" icon="lock-closed">{{ __('Closed') }}</flux:badge>
             @endif
+            @if ($canDiscuss)
+                <flux:button icon="chat-bubble-left-right" :href="route('messages.index', ['project' => $project->id])" wire:navigate>{{ __('Discussion') }}</flux:button>
+            @endif
             @if ($canManage)
                 <flux:button variant="primary" icon="plus" wire:click="$dispatch('create-task')">{{ __('New task') }}</flux:button>
             @endif

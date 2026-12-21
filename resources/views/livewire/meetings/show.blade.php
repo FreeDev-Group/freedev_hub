@@ -5,6 +5,9 @@
         :breadcrumbs="[__('Meetings') => route('meetings.index'), $meeting->title => null]">
         <x-slot:actions>
             <x-ui.badge :value="$meeting->status" />
+            @if ($canShare)
+                <flux:button size="sm" icon="share" :href="route('messages.index', ['share' => 'meeting:'.$meeting->id])" wire:navigate>{{ __('Share in a conversation') }}</flux:button>
+            @endif
             @if ($canUpdate)
                 <flux:button size="sm" icon="pencil-square" wire:click="edit">{{ __('Edit or reschedule') }}</flux:button>
                 <flux:modal.trigger name="cancel-meeting"><flux:button size="sm" variant="danger">{{ __('Cancel meeting') }}</flux:button></flux:modal.trigger>

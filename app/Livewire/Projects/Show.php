@@ -8,6 +8,7 @@ use App\Enums\TaskPriority;
 use App\Enums\WorkStatus;
 use App\Models\Project;
 use App\Models\Task;
+use App\Services\Communication\CommunicationAccess;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -107,6 +108,7 @@ class Show extends Component
             ])->values(),
             'filtered' => $filtered,
             'canManage' => auth()->user()->can('manage', $this->project),
+            'canDiscuss' => app(CommunicationAccess::class)->canMessage(auth()->user()) && $this->project->isMember(auth()->user()),
             'leads' => $this->project->memberships->where('role', ProjectRole::Lead)->pluck('user'),
             'mentees' => $this->project->memberships->where('role', ProjectRole::Member)->pluck('user')->sortBy('name'),
             'milestones' => $this->project->milestones()->orderByRaw('due_on is null')->orderBy('due_on')->get(['id', 'title']),

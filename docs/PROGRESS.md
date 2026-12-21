@@ -849,8 +849,9 @@ workflows are unchanged; messages never validate competencies, tasks or training
   preferences, digest, attachments and downloads, announcements and audiences, moderation, settings, unauthorized
   access, search visibility, super-administrator privacy); `tests/e2e/messaging.spec.js` (2: live exchange with
   Markdown, code, XSS attempt, unread badge, read receipt; mobile and dark mode). Updated `NavigationTest`.
-  Results on SQLite: PHPUnit 464 tests, 463 passed — the failure is `EngagementTest::test_github_activity_is_never_an_input`,
-  which also fails on the unchanged base commit (date-dependent, Phase 11; not caused by this phase). Pint clean,
+  Results on SQLite: PHPUnit 464/464 passed. `EngagementTest::test_github_activity_is_never_an_input` (Phase 11) failed
+  on Sundays and Mondays — a mentee activated two days earlier then falls in the last completed week and triggers
+  "missing weekly reports" — and now runs at a fixed mid-week time (the engagement tests pass on every weekday). Pint clean,
   `npm run build` passed, Playwright 12/12 passed, `npm audit` 0 vulnerabilities, `composer audit` clean after
   updating `laravel/fortify` 1.44.0 → 1.45.0 (low-severity login-throttle advisory, within the existing constraint).
   MySQL/MariaDB: CI matrix only (no local server).
@@ -927,5 +928,4 @@ workflows are unchanged; messages never validate competencies, tasks or training
 7. FreeDev AI: as root re-run `deploy/setup-server.sh` (installs `freedev-hub-ai-worker`), deploy, run
    System → Artificial Intelligence → Test AI connection on the server, then enable the module.
 8. Phase 14: push `feature/phase-14-communication`, open a pull request, confirm the CI matrix (SQLite, MySQL,
-   MariaDB, Playwright) and review before merging; render the `messages` video chapter; fix the date-dependent
-   `EngagementTest::test_github_activity_is_never_an_input` (Phase 11).
+   MariaDB, Playwright) and review before merging; render the `messages` video chapter.

@@ -326,10 +326,10 @@ class Workspace extends Component
 
     // ── Conversation actions ───────────────────────────────────────────────
 
-    public function toggleState(string $flag, UpdateConversationState $action, ?int $id = null): void
+    public function toggleState(string $flag, ?int $id = null): void
     {
         $conversation = $id ? Conversation::findOrFail($id) : $this->requireConversation();
-        $on = $action->toggle(Auth::user(), $conversation, $flag);
+        $on = app(UpdateConversationState::class)->toggle(Auth::user(), $conversation, $flag);
         unset($this->conversations);
 
         Flux::toast(match ($flag) {

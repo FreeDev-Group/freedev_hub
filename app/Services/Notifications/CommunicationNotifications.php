@@ -63,7 +63,8 @@ class CommunicationNotifications
         $states = ConversationParticipant::where('conversation_id', $conversation->id)->get()->keyBy('user_id');
 
         if ($conversation->type === ConversationType::Direct) {
-            $recipient = $conversation->counterpart($author);
+            // Full model: the counterpart relation is loaded with a few columns only (no preferences).
+            $recipient = ($other = $conversation->counterpart($author)) ? User::find($other->id) : null;
             if ($recipient && ! $mentioned->contains('id', $recipient->id) && ! $states->get($recipient->id)?->muted_at) {
                 $pointer = (int) $states->get($recipient->id)?->last_read_message_id;
                 $this->notifier->send($recipient, NotificationType::DirectMessage,

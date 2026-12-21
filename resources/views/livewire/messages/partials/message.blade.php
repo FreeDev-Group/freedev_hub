@@ -132,7 +132,7 @@
                     @if ($canManage)
                         <flux:menu.item icon="bookmark" wire:click="pin({{ $message->id }})">{{ $message->pinned_at ? __('Unpin') : __('Pin') }}</flux:menu.item>
                     @endif
-                    <flux:menu.item icon="link" x-on:click="window.aiCopy(@js(route('messages.index', ['conversation' => $conversation->id, 'message' => $message->id])))">{{ __('Copy link') }}</flux:menu.item>
+                    <flux:menu.item icon="link" x-on:click="window.aiCopy('{{ route('messages.index', ['conversation' => $conversation->id, 'message' => $message->id]) }}')">{{ __('Copy link') }}</flux:menu.item>
                     @if ($canReport)
                         <flux:menu.item icon="flag" wire:click="startReport({{ $message->id }})">{{ __('Report') }}</flux:menu.item>
                     @endif

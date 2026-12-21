@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Mentees;
 
+use App\Actions\Communication\OpenDirectConversation;
 use App\Actions\Mentorship\ReviewWeeklyReport;
 use App\Actions\Mentorship\SaveDevelopmentGoal;
 use App\Enums\GoalStatus;
 use App\Models\User;
+use App\Services\Communication\CommunicationAccess;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -112,7 +114,14 @@ class Show extends Component
         $this->reset('reviewingReportId', 'feedback');
     }
 
-    public function render(): View
+    /** Opens (or creates) the direct conversation with this mentee (Phase 14). */
+    public function message(OpenDirectConversation $action): void
+    {
+        $conversation = $action->handle(Auth::user(), $this->mentee);
+        $this->redirectRoute('messages.index', $conversation, navigate: true);
+    }
+
+    public function render(CommunicationAccess $access): View
     {
         $this->mentee->load(['cohort', 'activeMentorship.mentor']);
 
@@ -126,6 +135,7 @@ class Show extends Component
             // Same rule as WeeklyReportPolicy::review, evaluated once for the list.
             'canReview' => Auth::user()->can('manageGoals', $this->mentee),
             'statuses' => GoalStatus::cases(),
+            'canMessage' => Auth::user()->isNot($this->mentee) && $access->canDirectMessage(Auth::user(), $this->mentee),
         ])->title($this->mentee->name);
     }
 }

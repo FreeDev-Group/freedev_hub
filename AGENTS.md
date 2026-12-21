@@ -195,6 +195,32 @@ The platform must work without GitHub integration.
 Thresholds live in `config/mentorship.php`. Mentor access always follows
 active mentorships.
 
+### Communication and Collaboration (Phase 14)
+
+- Private messages: mentor ↔ active mentees, mentor ↔ mentor, members of
+  the same open project, administrators ↔ anyone with messaging access.
+  History, unread counters, replies, edits (with revision history),
+  deletion, reactions, read receipts, mute, archive and pin per user.
+- Channels derived from existing records: project channels (general,
+  technical, Q&A, announcements, custom by project leads), cohort channels
+  (general, announcements, Q&A, knowledge sharing, training) and one
+  private discussion per development plan. Access follows project, cohort
+  and mentorship membership at read time; nothing is copied.
+- Messages: sanitized Markdown, highlighted code, @username mentions,
+  GitHub issue/PR references, shared task, meeting, action item and plan
+  references (shown only to viewers allowed to see them), validated
+  attachments on the private disk behind a policy-checked download.
+- Announcements: audiences (everyone, mentors, mentees, cohorts, projects,
+  users), scheduling, expiration, pinning, priority, acknowledgements.
+- Moderation: explicit reports, channel archiving, settings in
+  System → Communication. Administrators never read private conversations
+  unless a participant reports a message; super administrators have no
+  messaging access at all.
+- Delivery by Livewire polling (no broadcasting server). Messages never
+  validate competencies, tasks or training.
+
+Limits live in `config/communication.php` and System → Communication.
+
 ### Mentee Progress Card
 
 Each mentee has an individual development profile:
@@ -277,6 +303,9 @@ Main entities:
   meeting_private_notes, meeting_attachments, meeting_action_items
 - engagement_alerts
 - cohort_objectives, cohort_objective_items, cohort_objective_mentor
+- conversations, conversation_participants, messages, message_revisions,
+  message_reactions, message_mentions, message_attachments, message_reports
+- announcements, announcement_targets, announcement_reads
 - notifications
 - audit_logs
 
@@ -485,6 +514,8 @@ Phase 10: Testing, security and deployment.
 Phase 11: Advanced mentorship management (onboarding, initial
 assessment, development plans, meetings and reports, engagement
 monitoring, cohort objectives).
+Phase 14: Communication and collaboration (private messages, project
+and cohort channels, announcements, moderation).
 
 Implement incrementally.
 Each phase must be functional and tested.

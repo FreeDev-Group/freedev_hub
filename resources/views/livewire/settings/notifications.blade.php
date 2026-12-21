@@ -22,7 +22,11 @@
                                 <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $type->description() }}</div>
                             </x-ui.table.td>
                             <x-ui.table.td align="end">
-                                <flux:checkbox wire:model="preferences.{{ $type->value }}.database" :aria-label="__(':event in-app', ['event' => $type->label()])" />
+                                @if (in_array('database', $type->channels(), true))
+                                    <flux:checkbox wire:model="preferences.{{ $type->value }}.database" :aria-label="__(':event in-app', ['event' => $type->label()])" />
+                                @else
+                                    <span class="text-xs text-zinc-400" aria-label="{{ __('Not available in-app') }}">—</span>
+                                @endif
                             </x-ui.table.td>
                             <x-ui.table.td align="end">
                                 <flux:checkbox wire:model="preferences.{{ $type->value }}.mail" :aria-label="__(':event by e-mail', ['event' => $type->label()])" />

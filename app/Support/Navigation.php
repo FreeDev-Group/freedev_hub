@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Feature;
 use App\Enums\Permission;
+use App\Models\Announcement;
 use App\Models\DevelopmentPlan;
 use App\Models\Meeting;
 use App\Models\User;
@@ -29,6 +30,8 @@ class Navigation
             'Workspace' => [
                 self::item('Dashboard', 'dashboard', 'home'),
                 self::item('Inbox', 'inbox', 'inbox'),
+                self::item('Messages', 'messages.index', 'chat-bubble-left-right', Permission::UseMessaging, 'messages.*', Feature::Communication),
+                self::item('Announcements', 'announcements.index', 'megaphone', active: 'announcements.*', feature: Feature::Communication, when: fn (User $u) => $u->can('viewAny', Announcement::class)),
                 self::item('Calendar', 'calendar', 'calendar', when: fn (User $u) => app(CalendarEvents::class)->availableTypes($u) !== []),
                 self::item('Projects', 'projects.index', 'folder', Permission::ViewProjects, 'projects.*'),
                 self::item('Training', 'trainings.index', 'academic-cap', Permission::ViewTrainingCatalog, 'trainings.*'),
@@ -54,6 +57,7 @@ class Navigation
                 self::item('Resources', 'system.resources', 'book-open', Permission::ManageResources),
                 self::item('Feature management', 'system.features', 'adjustments-vertical', Permission::ManageSystem),
                 self::item('Artificial Intelligence', 'system.ai', 'cpu-chip', Permission::ManageAi),
+                self::item('Communication', 'system.communication', 'chat-bubble-left-right', Permission::ManageSystem),
                 self::item('System health', 'system.health', 'heart', Permission::ManageSystem),
                 self::item('Security', 'system.security', 'shield-check', Permission::ManageSystem),
                 self::item('Audit log', 'system.audit', 'clipboard-document-list', Permission::ManageSystem),
@@ -65,6 +69,7 @@ class Navigation
                 self::item('Skills', 'admin.skills.index', 'puzzle-piece', Permission::ManageSkills, 'admin.skills.*'),
                 self::item('Evaluation templates', 'admin.evaluation-templates.index', 'adjustments-horizontal', Permission::ManageEvaluationTemplates, 'admin.evaluation-templates.*'),
                 self::item('Onboarding and assessment', 'admin.mentorship-settings', 'list-bullet', Permission::ConfigureMentorship),
+                self::item('Communication moderation', 'communication.moderation', 'shield-exclamation', Permission::ModerateCommunication, feature: Feature::Communication),
             ],
         ];
     }

@@ -41,6 +41,11 @@
     "plans": ["Individual development plans link existing goals, competencies, training and projects.", "Progress only counts validated work and mentor assessments, and the mentee can reply with feedback."],
     "engagement": ["The engagement page explains why a mentee may need attention: missing reports, overdue work, blockers or no recent activity.", "These are follow-up signals, not scores, and GitHub activity is never used. Acknowledge and resolve alerts to keep a follow-up history."]
   },
+  "messages": {
+    "title": "Messages and channels",
+    "conversation": ["Start a private conversation from a mentee’s profile with the Message button. You can write to your mentees, your project members, other mentors and administrators.", "Only participants can read a private conversation; administrators see a message only when a participant reports it."],
+    "send": ["Messages support Markdown, code blocks and mentions with @username, and they are delivered within a few seconds.", "Project and cohort channels follow membership automatically. Messages never validate tasks, training or competencies."]
+  },
   "projects": {
     "title": "Projects and tasks",
     "board": ["The project board makes work and blockers visible to the team.", "Review and validation are explicit stages, not automatic consequences of moving a task."],

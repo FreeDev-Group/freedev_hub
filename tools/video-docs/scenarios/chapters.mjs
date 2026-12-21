@@ -62,6 +62,20 @@ export const walkthroughs = {
         await d.scene('plans', async () => { await d.goto('/plans'); await d.highlight(d.page.locator('#main-content h1').first()) })
         await d.scene('engagement', async () => { await d.goto('/engagement'); await d.scroll(220) })
     },
+    async messages(d) {
+        await d.scene('conversation', async () => {
+            await d.goto(`/mentees/${d.fixtures.accounts.mentee.id}`)
+            await d.click(d.page.locator('button[wire\\:click="message"]'))
+            await expect(d.page).toHaveURL(/\/messages\/\d+/)
+            await d.highlight(d.page.locator('#msg-composer'))
+        })
+        await d.scene('send', async () => {
+            const text = d.plan.language === 'fr' ? 'Bonjour ! Pouvez-vous partager votre **rapport hebdomadaire** avant notre réunion ?' : 'Hi! Could you share your **weekly report** before our meeting?'
+            await d.page.locator('#msg-composer').fill(text)
+            await d.click(d.page.locator('form[wire\\:submit="send"] button[type="submit"]'))
+            await expect(d.page.locator('.msg-body strong').last()).toBeVisible()
+        })
+    },
     async projects(d) {
         await d.scene('board', async () => { await d.goto(`/projects/${d.fixtures.project}`); await expect(d.page.getByText('Community website').first()).toBeVisible() })
         await d.scene('list', async () => {

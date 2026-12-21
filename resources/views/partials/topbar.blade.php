@@ -66,6 +66,8 @@
             </flux:tooltip>
         </div>
 
+        <livewire:messages.indicator />
+
         <livewire:notifications.bell />
 
         <div class="hidden items-center gap-0.5 md:flex">

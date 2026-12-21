@@ -19,6 +19,7 @@ use App\Models\DevelopmentGoal;
 use App\Models\Meeting;
 use App\Models\MeetingPrivateNote;
 use App\Models\Task;
+use App\Services\Communication\CommunicationAccess;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -212,6 +213,7 @@ class Show extends Component
             'canViewReport' => $canViewReport,
             'canWriteReport' => $canWriteReport,
             'canPrivateNote' => $user->can('writePrivateNote', $meeting),
+            'canShare' => app(CommunicationAccess::class)->canMessage($user),
             'actionItems' => $canViewReport ? $meeting->actionItems()->with(['assignee:id,name', 'task:id,title,project_id', 'goal:id,title'])->orderBy('id')->get() : collect(),
             'types' => MeetingType::cases(),
             'invitable' => $user->can('update', $meeting) ? $this->invitableOptions() : collect(),

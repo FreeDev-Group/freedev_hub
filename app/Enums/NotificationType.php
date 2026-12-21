@@ -51,6 +51,14 @@ enum NotificationType: string
     case EngagementAlert = 'engagement_alert';
     case CohortObjective = 'cohort_objective';
 
+    // Messages and announcements (Phase 14).
+    case DirectMessage = 'direct_message';
+    case MessageMention = 'message_mention';
+    case MessageReply = 'message_reply';
+    case Announcement = 'announcement';
+    case ChannelCreated = 'channel_created';
+    case MessageDigest = 'message_digest';
+
     // Deadlines and reminders.
     case DeadlineReminder = 'deadline_reminder';
     case Overdue = 'overdue';
@@ -65,6 +73,7 @@ enum NotificationType: string
             self::InitialAssessmentPublished => NotificationCategory::Reviews,
             self::OnboardingProgress, self::OnboardingCompleted, self::OnboardingReminder, self::DevelopmentPlan, self::MeetingScheduled, self::MeetingReminder, self::MeetingReport, self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective => NotificationCategory::Mentoring,
             self::DeadlineReminder, self::Overdue => NotificationCategory::Deadlines,
+            self::DirectMessage, self::MessageMention, self::MessageReply, self::Announcement, self::ChannelCreated, self::MessageDigest => NotificationCategory::Messages,
         };
     }
 
@@ -104,6 +113,12 @@ enum NotificationType: string
             self::ActionItemAssigned => __('Follow-up actions'),
             self::EngagementAlert => __('Engagement alerts'),
             self::CohortObjective => __('Cohort objectives'),
+            self::DirectMessage => __('Private messages'),
+            self::MessageMention => __('Mentions'),
+            self::MessageReply => __('Replies to your messages'),
+            self::Announcement => __('Important announcements'),
+            self::ChannelCreated => __('New channels'),
+            self::MessageDigest => __('Unread message digest'),
         };
     }
 
@@ -144,6 +159,12 @@ enum NotificationType: string
             self::ActionItemAssigned => __('Follow-up action'),
             self::EngagementAlert => __('Engagement alert'),
             self::CohortObjective => __('Cohort objective'),
+            self::DirectMessage => __('New message'),
+            self::MessageMention => __('Mention'),
+            self::MessageReply => __('Reply'),
+            self::Announcement => __('Announcement'),
+            self::ChannelCreated => __('New channel'),
+            self::MessageDigest => __('Unread messages'),
         };
     }
 
@@ -183,6 +204,12 @@ enum NotificationType: string
             self::ActionItemAssigned => __('When a follow-up action from a meeting is assigned to you.'),
             self::EngagementAlert => __('When a mentee you follow needs attention or a follow-up.'),
             self::CohortObjective => __('When you are responsible for a cohort objective, or one is achieved.'),
+            self::DirectMessage => __('When someone sends you a private message (once until you read the conversation).'),
+            self::MessageMention => __('When someone mentions you with @username.'),
+            self::MessageReply => __('When someone replies to your message in a channel.'),
+            self::Announcement => __('When an important or critical announcement is published for you.'),
+            self::ChannelCreated => __('When a new channel is opened in one of your projects or cohorts.'),
+            self::MessageDigest => __('A daily e-mail summary of conversations with unread messages (e-mail only).'),
         };
     }
 
@@ -222,6 +249,12 @@ enum NotificationType: string
             self::ActionItemAssigned => 'clipboard-document-check',
             self::EngagementAlert => 'exclamation-circle',
             self::CohortObjective => 'trophy',
+            self::DirectMessage => 'chat-bubble-left-right',
+            self::MessageMention => 'at-symbol',
+            self::MessageReply => 'arrow-uturn-left',
+            self::Announcement => 'megaphone',
+            self::ChannelCreated => 'hashtag',
+            self::MessageDigest => 'envelope',
         };
     }
 
@@ -239,6 +272,16 @@ enum NotificationType: string
     }
 
     /**
+     * Channels offered in notification preferences. The digest is an e-mail by nature.
+     *
+     * @return list<string>
+     */
+    public function channels(): array
+    {
+        return $this === self::MessageDigest ? ['mail'] : ['database', 'mail'];
+    }
+
+    /**
      * Types a role can receive, shown in notification preferences. Super administrators
      * handle technical administration and receive no routine mentoring notifications.
      *
@@ -252,6 +295,7 @@ enum NotificationType: string
                 self::ProjectCreated, self::TaskBlocker, self::ProjectClosed,
                 self::OnboardingCompleted, self::MeetingScheduled, self::MeetingReminder, self::MeetingReport,
                 self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective, self::Overdue,
+                self::DirectMessage, self::MessageMention, self::MessageReply, self::Announcement, self::MessageDigest,
             ],
             Role::Mentor => [
                 self::InvitationDelivery, self::AccountActivated, self::MentorAssigned, self::MentorshipEnded,
@@ -261,6 +305,7 @@ enum NotificationType: string
                 self::OnboardingProgress, self::DevelopmentPlan, self::MeetingScheduled, self::MeetingReminder,
                 self::MeetingReport, self::ActionItemAssigned, self::EngagementAlert, self::CohortObjective,
                 self::Overdue,
+                self::DirectMessage, self::MessageMention, self::MessageReply, self::Announcement, self::ChannelCreated, self::MessageDigest,
             ],
             Role::Mentee => [
                 self::MentorAssigned, self::MentorshipEnded,
@@ -270,6 +315,7 @@ enum NotificationType: string
                 self::OnboardingCompleted, self::OnboardingReminder, self::InitialAssessmentPublished, self::DevelopmentPlan,
                 self::MeetingScheduled, self::MeetingReminder, self::MeetingReport, self::ActionItemAssigned,
                 self::DeadlineReminder, self::Overdue,
+                self::DirectMessage, self::MessageMention, self::MessageReply, self::Announcement, self::ChannelCreated, self::MessageDigest,
             ],
             default => [],
         };

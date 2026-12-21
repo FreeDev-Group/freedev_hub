@@ -1,5 +1,8 @@
 <?php
 
+use App\Actions\Communication\PublishDueAnnouncements;
+use App\Actions\Communication\RunCommunicationMaintenance;
+use App\Actions\Communication\SendMessageDigests;
 use App\Actions\Engagement\MonitorEngagement;
 use App\Actions\Meetings\SendActionItemReminders;
 use App\Actions\Meetings\SendMeetingReminders;
@@ -164,3 +167,24 @@ Artisan::command('mentorship:engagement', function (MonitorEngagement $action) {
 })->purpose('Evaluate mentee engagement indicators and raise follow-up alerts');
 
 Schedule::command('mentorship:engagement')->dailyAt('07:00')->withoutOverlapping();
+
+// ── Communication (Phase 14). Idempotent: announcement notifications are claimed once, digests keyed per day.
+
+Artisan::command('communication:announcements', function (PublishDueAnnouncements $action) {
+    $this->info($action->handle().' announcement notification(s) sent.');
+})->purpose('Publish scheduled announcements and notify their audience (important and critical only)');
+
+Schedule::command('communication:announcements')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('communication:digest', function (SendMessageDigests $action) {
+    $this->info($action->handle().' unread message digest(s) sent.');
+})->purpose('E-mail a digest of unread conversations to users who enabled it');
+
+Schedule::command('communication:digest')->dailyAt(config('communication.notifications.digest_time'))->withoutOverlapping();
+
+Artisan::command('communication:maintenance', function (RunCommunicationMaintenance $action) {
+    $result = $action->handle();
+    $this->info("{$result['messages']} message(s) and {$result['files']} file(s) removed by the retention policy.");
+})->purpose('Apply the message retention policy');
+
+Schedule::command('communication:maintenance')->dailyAt('03:30')->withoutOverlapping();

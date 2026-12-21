@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Enums\ProjectRole;
 use App\Enums\Role;
 use App\Models\Cohort;
+use App\Models\Message;
 use App\Models\Project;
 use App\Models\ProjectEvaluation;
 use App\Models\Resource;
@@ -14,9 +15,11 @@ use App\Models\Skill;
 use App\Models\Task;
 use App\Models\Training;
 use App\Models\User;
+use App\Services\Communication\CommunicationAccess;
 use App\Services\System\Features;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Database-backed global search. Each category is scoped to what the user
@@ -48,6 +51,7 @@ class GlobalSearch
             'skills' => [__('Competencies'), fn () => $this->skills($user, $like, $limit)],
             'evaluations' => [__('Published evaluations'), fn () => $this->evaluations($user, $like, $limit)],
             'resources' => [__('Resources'), fn () => $this->resources($user, $like, $limit)],
+            'messages' => [__('Messages'), fn () => $this->messages($user, $like, $limit)],
         ];
 
         $results = [];
@@ -87,6 +91,31 @@ class GlobalSearch
         }
 
         return collect();
+    }
+
+    /**
+     * Messages of the user's own conversations and channels (never conversations a moderator
+     * could merely open).
+     */
+    protected function messages(User $user, string $like, int $limit): Collection
+    {
+        $access = app(CommunicationAccess::class);
+
+        if (! $access->canMessage($user)) {
+            return collect();
+        }
+
+        return Message::query()
+            ->whereIn('conversation_id', $access->memberConversations($user)->select('conversations.id'))
+            ->whereNull('deleted_at')->where('body', 'like', $like)
+            ->with(['author:id,name', 'conversation.users:id,name', 'conversation.plan:id,title', 'conversation.project:id,name', 'conversation.cohort:id,name'])
+            ->latest('id')->limit($limit)->get()
+            ->map(fn (Message $m) => $this->item(
+                Str::limit($m->body, 80),
+                collect([$m->author?->name, $m->conversation->title($user)])->filter()->implode(' · '),
+                route('messages.index', ['conversation' => $m->conversation_id, 'message' => $m->id]),
+                'chat-bubble-left-right',
+            ));
     }
 
     protected function cohorts(User $user, string $like, int $limit): Collection

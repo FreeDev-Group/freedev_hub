@@ -68,6 +68,9 @@ class EngagementTest extends TestCase
 
     public function test_github_activity_is_never_an_input(): void
     {
+        // Mid-week, so activation two days earlier falls in the current week and no weekly report is expected
+        // yet (on a Sunday or Monday it would fall in last week and trigger "missing weekly reports").
+        $this->travelTo(now()->next('Wednesday')->setTime(10, 0));
         $this->mentee->forceFill(['activated_at' => now()->subDays(2)])->save();
         GitHubAccount::create(['user_id' => $this->mentee->id, 'github_id' => 7, 'login' => 'mia', 'verified_at' => now()->subYear()]);
 

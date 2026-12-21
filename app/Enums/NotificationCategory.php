@@ -12,6 +12,7 @@ enum NotificationCategory: string
     case Training = 'training';
     case Reviews = 'reviews';
     case Mentoring = 'mentoring';
+    case Messages = 'messages';
     case Deadlines = 'deadlines';
 
     public function label(): string
@@ -22,6 +23,7 @@ enum NotificationCategory: string
             self::Training => __('Training and learning'),
             self::Reviews => __('Reviews and evaluations'),
             self::Mentoring => __('Mentoring and follow-up'),
+            self::Messages => __('Messages and announcements'),
             self::Deadlines => __('Deadlines and reminders'),
         };
     }

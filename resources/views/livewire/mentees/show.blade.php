@@ -8,6 +8,9 @@
             : (auth()->user()->is($mentee) ? [] : [__('Mentees') => route('mentees.index'), $mentee->name => null])"
     >
         <x-slot:actions>
+            @if ($canMessage)
+                <flux:button size="sm" icon="chat-bubble-left-right" wire:click="message">{{ __('Message') }}</flux:button>
+            @endif
             <flux:button size="sm" icon="chart-bar" :href="route('progress.show', $mentee)" wire:navigate>{{ __('Progress card') }}</flux:button>
         </x-slot:actions>
     </x-ui.page-header>

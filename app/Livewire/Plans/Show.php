@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Plans;
 
+use App\Actions\Communication\OpenPlanDiscussion;
 use App\Actions\Plans\AddPlanNote;
 use App\Actions\Plans\ChangePlanStatus;
 use App\Actions\Plans\SaveDevelopmentPlan;
@@ -15,6 +16,7 @@ use App\Models\DevelopmentPlan;
 use App\Models\LearningPath;
 use App\Models\SkillCategory;
 use App\Models\Training;
+use App\Services\Communication\CommunicationAccess;
 use App\Services\Mentorship\AchievementEvaluator;
 use App\Services\System\Features;
 use Flux\Flux;
@@ -148,7 +150,14 @@ class Show extends Component
         Flux::toast(__('Message added.'), variant: 'success');
     }
 
-    public function render(AchievementEvaluator $evaluator): View
+    /** Discussion between the mentee and their mentor about this plan (Phase 14). */
+    public function discuss(OpenPlanDiscussion $action): void
+    {
+        $conversation = $action->handle(Auth::user(), $this->plan);
+        $this->redirectRoute('messages.index', $conversation, navigate: true);
+    }
+
+    public function render(AchievementEvaluator $evaluator, CommunicationAccess $access): View
     {
         $plan = $this->plan->load(['mentee.cohort', 'author', 'closer', 'items', 'initialAssessment', 'notes' => fn ($q) => $q->with('author')->latest()]);
         $user = Auth::user();
@@ -174,6 +183,7 @@ class Show extends Component
             'itemTypes' => PlanItemType::cases(),
             'levels' => CompetencyLevel::cases(),
             'canAssign' => $user->can('assignTraining', $mentee),
+            'canDiscuss' => $access->canMessage($user) && ($user->is($mentee) ? $plan->status !== PlanStatus::Draft : $user->can('manageGoals', $mentee)),
         ])->title($plan->title);
     }
 }

@@ -359,3 +359,61 @@ onboarding, assessments, plans, alerts and cohort objectives is derived from act
 (`MentorshipScope`), so reassignment removes the former mentor's access immediately; administrators monitor but do
 not approve onboarding, write assessments or edit plans. Super administrators get no mentorship notifications.
 Reason: least privilege consistent with ADR-029; no stored access lists that could go stale.
+
+## ADR-036 — Message delivery by polling, no broadcasting server
+
+Decision: open conversations refresh with `wire:poll` (4 s, only while the tab is visible), the conversation list
+every 15 s and the top-bar counter every 30 s. Typing indicators and presence are short-lived cache entries
+(`Presence`). Laravel Reverb and broadcasting were evaluated and not adopted: `BROADCAST_CONNECTION` stays as is,
+no WebSocket process, Supervisor program, Nginx upgrade location or paid service is needed. Reconnection and
+fallback are inherent (the next poll catches up); the server stays the single source of truth for authorization.
+Reason: works on the existing shared PHP-FPM server and in CI without extra infrastructure; the expected load
+(tens of concurrent users) is small. Revisit with Reverb if polling load becomes measurable, keeping the same
+policies for private channel authorization.
+
+## ADR-037 — Channel access is derived from membership at read time
+
+Decision: `conversations` holds direct, project, cohort and development-plan conversations.
+`conversation_participants` stores per-user state (last read message, mute, archive, pin) and defines membership
+only for direct conversations. Project channels are readable by current project members, cohort channels by
+users of the cohort and mentors of its active mentees, plan discussions by the plan's mentee (once the plan is no
+longer a draft) and the mentee's active mentor (`CommunicationAccess`). Announcement channels accept posts from
+managers only (project leads, cohort mentors, moderators); archived channels and plans are read-only. Default channels are created on
+demand (`ChannelDirectory`); state rows are created already caught up so history does not appear unread.
+Reason: membership changes, mentor reassignment and project departures take effect immediately without sync jobs
+or stale access lists (same principle as ADR-035).
+
+## ADR-038 — Moderation without reading private conversations
+
+Decision: administrators (`communication.moderate`) can open project and cohort channels, archive them and manage
+reports. They never list or open direct conversations or plan discussions; the moderation page shows only the
+reported message and the report. Removing a message, resolving a report, archiving/reopening a channel and
+changing communication settings are audited. Reporters and authors cannot resolve reports about their own
+messages. Messages with an open report are kept by the retention job.
+Reason: AGENTS.md and the Phase 14 brief require confidentiality of private conversations; moderation must be
+explicit and traceable.
+
+## ADR-039 — Super administrators manage settings, not messages
+
+Decision: the super administrator role gets no `messages.use` permission, appears in no contact list or
+announcement audience, and receives no communication notifications. System → Communication shows limits and
+service status (queue, failed jobs, retention run, counts) without any message content.
+Reason: technical administration must not grant access to private communication.
+
+## ADR-040 — Former direct participants keep read-only history
+
+Decision: when a mentorship or project membership ends, both users keep their existing direct conversation in
+read-only mode (labelled "Former participant"); they cannot post until a new relationship allows it. Channel
+access ends immediately.
+Reason: conversation history is part of the follow-up record; removing it would lose context, while posting
+must follow current relationships.
+
+## ADR-041 — Usernames for mentions, sanitized rendering, safe references
+
+Decision: additive nullable unique `users.username`, backfilled from names and generated for new users, used for
+`@username` mentions. Message bodies are rendered once on write with the existing `Support\Markdown` (HTML
+escaped, unsafe links removed), then mentions and GitHub issue/PR links are annotated with DOMDocument; only users
+allowed to receive the message become mentions. Shared records (task, meeting, action item, plan) are re-checked
+against the viewer's policies on every render. No external link previews are fetched (no SSRF surface).
+Attachments are served with `nosniff`, a sandbox CSP and `no-store`; images display inline only on request.
+Reason: XSS and data-leak prevention with existing components; no new dependency.

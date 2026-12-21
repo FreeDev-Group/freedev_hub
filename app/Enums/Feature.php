@@ -12,6 +12,7 @@ enum Feature: string
     case WeeklyReports = 'weekly_reports';
     case LearningPaths = 'learning_paths';
     case AiAssistant = 'ai_assistant';
+    case Communication = 'communication';
 
     public function label(): string
     {
@@ -20,6 +21,7 @@ enum Feature: string
             self::WeeklyReports => __('Weekly reports'),
             self::LearningPaths => __('Learning paths'),
             self::AiAssistant => __('FreeDev AI'),
+            self::Communication => __('Messages and channels'),
         };
     }
 
@@ -30,6 +32,7 @@ enum Feature: string
             self::WeeklyReports => __('Weekly progress reports written by mentees and reviewed by mentors.'),
             self::LearningPaths => __('Ordered sequences of training assigned as a whole.'),
             self::AiAssistant => __('AI tutor for administrators, mentors and mentees, served by the local language model.'),
+            self::Communication => __('Private messages, project and cohort channels, and announcements.'),
         };
     }
 

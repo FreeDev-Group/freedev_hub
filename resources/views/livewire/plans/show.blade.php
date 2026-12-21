@@ -4,6 +4,9 @@
         :breadcrumbs="[__('Development plans') => route('plans.index'), $plan->title => null]">
         <x-slot:actions>
             <x-ui.badge :value="$plan->status" />
+            @if ($canDiscuss)
+                <flux:button size="sm" icon="chat-bubble-left-right" wire:click="discuss">{{ __('Discussion') }}</flux:button>
+            @endif
             @if ($canUpdate)
                 <flux:button size="sm" icon="pencil-square" wire:click="edit">{{ __('Edit') }}</flux:button>
             @endif

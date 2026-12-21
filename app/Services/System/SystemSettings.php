@@ -69,6 +69,14 @@ class SystemSettings
                 'ai.retention_days' => ['type' => 'int', 'default' => config('ai.retention_days')],
                 'ai.system_prompt' => ['type' => 'string', 'default' => null],
             ],
+            // Communication technical settings; defaults from config/communication.php (CommunicationSettings).
+            'communication' => [
+                'communication.attachment_max_kb' => ['type' => 'int', 'default' => config('communication.attachments.max_kb')],
+                'communication.attachment_max_files' => ['type' => 'int', 'default' => config('communication.attachments.max_files')],
+                'communication.retention_days' => ['type' => 'int', 'default' => config('communication.messages.retention_days')],
+                'communication.edit_window_minutes' => ['type' => 'int', 'default' => config('communication.messages.edit_window_minutes')],
+                'communication.presence_enabled' => ['type' => 'bool', 'default' => true],
+            ],
         ];
     }
 
@@ -112,6 +120,14 @@ class SystemSettings
                 'ai.max_concurrent' => ['required', 'integer', 'between:1,8'],
                 'ai.retention_days' => ['required', 'integer', 'between:0,3650'],
                 'ai.system_prompt' => ['nullable', 'string', 'max:6000'],
+            ],
+            'communication' => [
+                // Livewire's temporary upload limit (12 MB by default) caps larger values.
+                'communication.attachment_max_kb' => ['required', 'integer', 'between:100,12288'],
+                'communication.attachment_max_files' => ['required', 'integer', 'between:0,10'],
+                'communication.retention_days' => ['required', 'integer', 'between:0,3650'],
+                'communication.edit_window_minutes' => ['required', 'integer', 'between:0,10080'],
+                'communication.presence_enabled' => ['boolean'],
             ],
         };
     }

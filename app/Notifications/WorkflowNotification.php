@@ -41,9 +41,11 @@ class WorkflowNotification extends Notification implements ShouldQueue
      */
     public function via(User $notifiable): array
     {
+        $offered = $this->kind->channels();
+
         return array_values(array_filter([
-            $notifiable->wantsNotification($this->kind, 'database') ? 'database' : null,
-            $notifiable->wantsNotification($this->kind, 'mail') ? 'mail' : null,
+            in_array('database', $offered, true) && $notifiable->wantsNotification($this->kind, 'database') ? 'database' : null,
+            in_array('mail', $offered, true) && $notifiable->wantsNotification($this->kind, 'mail') ? 'mail' : null,
         ]));
     }
 

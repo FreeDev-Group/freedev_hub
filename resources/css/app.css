@@ -166,3 +166,13 @@ select:focus[data-flux-control] {
 .hljs-meta { @apply text-zinc-500; }
 .hljs-emphasis { @apply italic; }
 .hljs-strong { @apply font-semibold; }
+
+/* Messaging (Phase 14) */
+.msg-body { overflow-wrap: anywhere; }
+.msg-body > :first-child { margin-top: 0; }
+.msg-mention {
+    @apply rounded bg-accent/10 px-0.5 font-medium text-accent-content;
+}
+.msg-ref { @apply font-medium; }
+.msg-focus { @apply bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-900/60; }
+.msg-body.ai-markdown > * + * { @apply mt-1.5; }

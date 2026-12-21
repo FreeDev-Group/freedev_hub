@@ -21,12 +21,35 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'locale', 'timezone', 'is_active', 'cohort_id'])]
+#[Fillable(['name', 'username', 'email', 'password', 'locale', 'timezone', 'is_active', 'cohort_id'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
+
+    /**
+     * Every account gets a unique @username for message mentions (Phase 14), derived from its name.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            $user->username ??= self::uniqueUsername($user->name, $user->email);
+        });
+    }
+
+    public static function uniqueUsername(?string $name, ?string $email = null): string
+    {
+        $slug = fn (?string $value) => Str::of((string) $value)->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', '.')->trim('.')->limit(30, '')->value();
+        $base = $slug($name) ?: $slug(Str::before((string) $email, '@')) ?: 'user';
+        $candidate = $base;
+
+        for ($i = 2; static::where('username', $candidate)->exists(); $i++) {
+            $candidate = $base.$i;
+        }
+
+        return $candidate;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -243,6 +266,12 @@ class User extends Authenticatable implements HasLocalePreference
     public function assignedTasks(): BelongsToMany
     {
         return $this->belongsToMany(Task::class, 'task_assignments')->withTimestamps();
+    }
+
+    /** @return HasMany<ConversationParticipant, $this> */
+    public function conversationStates(): HasMany
+    {
+        return $this->hasMany(ConversationParticipant::class);
     }
 
     /** @return HasOne<GitHubAccount, $this> */

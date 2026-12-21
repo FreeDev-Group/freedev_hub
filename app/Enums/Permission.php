@@ -35,6 +35,11 @@ enum Permission: string
     case ConfigureMentorship = 'mentorship.configure';
     case ManageMeetings = 'meetings.manage';
     case ManageCohortObjectives = 'cohort-objectives.manage';
+    /** Private messages and project, cohort and plan channels (access still follows memberships). */
+    case UseMessaging = 'messages.use';
+    /** Organizational channels and explicitly reported messages; never unrestricted access to private conversations. */
+    case ModerateCommunication = 'communication.moderate';
+    case PublishAnnouncements = 'announcements.publish';
 
     /**
      * @return list<string>

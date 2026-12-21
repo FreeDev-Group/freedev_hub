@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GitHubAccountController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MeetingAttachmentController;
+use App\Http\Controllers\MessageAttachmentController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ResourceFileController;
 use App\Http\Controllers\SubmissionEvidenceController;
@@ -18,6 +19,7 @@ use App\Livewire\Admin\Skills\Index as SkillIndex;
 use App\Livewire\Admin\Users\Form as UserForm;
 use App\Livewire\Admin\Users\Index as UserIndex;
 use App\Livewire\AI\Chat as AiChat;
+use App\Livewire\Announcements\Index as AnnouncementIndex;
 use App\Livewire\Assessments\Show as AssessmentShow;
 use App\Livewire\Calendar\Index as CalendarIndex;
 use App\Livewire\CohortObjectives\Index as CohortObjectiveIndex;
@@ -30,6 +32,9 @@ use App\Livewire\Meetings\Index as MeetingIndex;
 use App\Livewire\Meetings\Show as MeetingShow;
 use App\Livewire\Mentees\Index as MenteeIndex;
 use App\Livewire\Mentees\Show as MenteeShow;
+use App\Livewire\Messages\Moderation as MessageModeration;
+use App\Livewire\Messages\Search as MessageSearch;
+use App\Livewire\Messages\Workspace as MessageWorkspace;
 use App\Livewire\Notifications\Index as NotificationIndex;
 use App\Livewire\Onboarding\Index as OnboardingIndex;
 use App\Livewire\Plans\Index as PlanIndex;
@@ -88,6 +93,15 @@ Route::middleware('auth')->group(function () {
     Route::get('engagement', EngagementIndex::class)->name('engagement.index');
     Route::get('cohort-objectives', CohortObjectiveIndex::class)->name('cohort-objectives.index');
     Route::get('cohort-objectives/{objective}', CohortObjectiveShow::class)->name('cohort-objectives.show');
+
+    // Communication (Phase 14; CommunicationAccess and policies enforced in components).
+    Route::middleware('feature:communication')->group(function () {
+        Route::get('messages/search', MessageSearch::class)->name('messages.search');
+        Route::get('messages/{conversation?}', MessageWorkspace::class)->name('messages.index');
+        Route::get('message-attachments/{attachment}', MessageAttachmentController::class)->middleware('throttle:120,1')->name('message-attachments.show');
+        Route::get('announcements', AnnouncementIndex::class)->name('announcements.index');
+        Route::get('communication/moderation', MessageModeration::class)->name('communication.moderation');
+    });
 
     // Projects and tasks.
     Route::get('projects', ProjectIndex::class)->name('projects.index');
@@ -152,6 +166,7 @@ Route::middleware('auth')->group(function () {
             Route::get('resources', System\Resources::class)->name('resources');
             Route::get('features', System\Features::class)->name('features');
             Route::get('ai', System\Ai::class)->name('ai');
+            Route::get('communication', System\Communication::class)->name('communication');
             Route::get('health', System\Health::class)->name('health');
             Route::get('security', System\Security::class)->name('security');
             Route::get('audit', System\AuditLog::class)->name('audit');

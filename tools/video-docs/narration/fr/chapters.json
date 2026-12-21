@@ -41,6 +41,11 @@
     "plans": ["Les plans de développement individuels associent objectifs, compétences, formations et projets existants.", "La progression ne compte que les travaux validés et les évaluations du mentor, et le mentoré peut répondre par un retour."],
     "engagement": ["La page Engagement explique pourquoi un mentoré peut nécessiter de l’attention : rapports manquants, travaux en retard, blocages ou absence d’activité récente.", "Ce sont des signaux de suivi, pas des notes, et l’activité GitHub n’est jamais utilisée. Prenez en compte et résolvez les alertes pour garder un historique de suivi."]
   },
+  "messages": {
+    "title": "Messages et canaux",
+    "conversation": ["Démarrez une conversation privée depuis le profil d’un mentoré avec le bouton Message. Vous pouvez écrire à vos mentorés, aux membres de vos projets, aux autres mentors et aux administrateurs.", "Seuls les participants lisent une conversation privée ; les administrateurs ne voient un message que lorsqu’un participant le signale."],
+    "send": ["Les messages prennent en charge le Markdown, les blocs de code et les mentions avec @identifiant, et sont distribués en quelques secondes.", "Les canaux de projet et de cohorte suivent automatiquement l’appartenance. Les messages ne valident jamais les tâches, formations ou compétences."]
+  },
   "projects": {
     "title": "Projets et tâches",
     "board": ["Le tableau du projet rend visibles le travail et les blocages de l'équipe.", "La revue et la validation sont des étapes explicites, jamais une conséquence automatique d'un déplacement."],

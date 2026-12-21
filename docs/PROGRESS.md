@@ -19,6 +19,7 @@ Status: Not yet deployed — remaining root steps (docs/DEPLOYMENT.md §3), firs
 - [x] Phase 09 — GitHub Integration (verified with HTTP fakes; live check pending)
 - [ ] Phase 10 — Production Readiness (CI/CD, deployment and backups implemented; server provisioning and live verification pending)
 - [x] Phase 11 — Advanced Mentorship Management (tested on SQLite; MySQL/MariaDB via CI; not deployed)
+- [x] Phase 14 — Communication and Collaboration (branch `feature/phase-14-communication`; tested on SQLite; MySQL/MariaDB via CI; not merged or deployed)
 
 ## Completed Work
 
@@ -788,6 +789,76 @@ Existing validation, review, evaluation and progress rules are unchanged. ADR-03
 - Deployment: deploy as usual — `deploy.sh` runs the migrations and the reference seeders (permissions and onboarding
   defaults); the existing cron scheduler runs the new commands. Optionally set thresholds in `.env`.
 
+### Phase 14 — Communication and collaboration (2026-12-21)
+
+Branch `feature/phase-14-communication`. Existing mentorship, project, training, review, evaluation and notification
+workflows are unchanged; messages never validate competencies, tasks or training. ADR-036 to ADR-041.
+
+- Database: migration `2026_12_21_000001_create_communication_tables` (additive): nullable unique `users.username`
+  (backfilled); `conversations` (direct, project, cohort, plan; kind, slug, topic, unique `direct_key`, archive
+  columns), `conversation_participants` (per-user read pointer, mute, archive, pin), `messages` (reply parent,
+  rendered HTML, optional subject morph, GitHub references, pin, edit and soft-removal columns),
+  `message_revisions`, `message_reactions`, `message_mentions`, `message_attachments`, `message_reports`,
+  `announcements`, `announcement_targets`, `announcement_reads`. Foreign keys, unique constraints and indexes on
+  every lookup column.
+- Private messages (Messages workspace): contact rules — mentor ↔ active mentees, mentor ↔ mentor, members of the
+  same open project, administrators ↔ anyone with messaging access; super administrators excluded. History with
+  "Load earlier", unread counters, replies with quotes, editing with revision history (configurable window),
+  deletion (text and files removed, replies kept), reactions (fixed emoji set), read receipts ("Seen"), mute,
+  archive, pin, people search and conversation filters (all, unread, direct, channels, pinned, archived).
+- Channels: project channels (general, technical, Q&A, announcements by default; custom channels by project leads),
+  cohort channels (general, announcements, Q&A, knowledge sharing, training), one private discussion per
+  development plan. Access derived from current membership (ADR-037); announcement channels post by managers only;
+  pinned messages, archive/reopen, information panel with members and pinned messages. Task, meeting, action item
+  and plan references are shown only to viewers allowed to open them; GitHub issue and PR links become chips.
+  Task comments and project management are not duplicated.
+- Messages: sanitized Markdown, highlight.js code blocks, `@username` mentions (only users who can read the
+  conversation), attachments (configurable size/count/types, private disk, policy-checked download with `nosniff`,
+  sandbox CSP and `no-store`). No external link previews (nothing is fetched server-side).
+- Announcements: audiences everyone, mentors, mentees, cohorts, projects or users; scheduling, expiration, pinning,
+  priority (important/critical notify), read acknowledgements with counts for the author, withdrawal. Published by
+  `communication:announcements` (every 5 min) and immediately when due on save.
+- Real time: Livewire polling — open thread 4 s (visible tab only), list 15 s, top-bar counter 30 s; typing
+  indicator and optional presence via cache. Reverb evaluated and not used (ADR-036): no new server process,
+  port or paid service.
+- Notifications (category "Messages and announcements", existing `Notifier`, preferences and idempotency keys):
+  private message (once per unread streak, not while muted), mention, reply, important announcement, new channel,
+  daily unread digest by e-mail only (`communication:digest`, `MESSAGE_DIGEST_TIME`, titles and counts only, no
+  content). Recipients are re-checked against access rules; super administrators receive none.
+- Search: Messages → Search (text, sender, conversation, date range) over the user's own conversations only; global
+  search group "Messages" with the same scope.
+- Moderation (admin, `communication.moderate`): reported messages (dismiss or remove; reporter and author cannot
+  resolve), organizational channels list with inactivity filter and archiving. System → Communication (super
+  administrator): attachment size and count, retention days, edit window, presence, service status without content.
+  Audited: message removed by a moderator, report created/resolved, channel archived/reopened, announcement
+  created/updated/withdrawn, communication settings. `communication:maintenance` (daily 03:30) applies retention,
+  keeping messages with open reports.
+- Mentorship integration: "Message" on the mentee profile, "Discussion" on development plans and projects, "Share in
+  a conversation" on meetings (meeting reference). Private mentor notes are never shareable; only published reports
+  are reachable through the meeting reference.
+- Security: permissions `messages.use` (admin, mentor, mentee), `communication.moderate` and `announcements.publish`
+  (admin); policies for conversations, messages, attachments, announcements and reports; feature flag
+  `communication`; rate limits (messages per minute, new conversations per hour, reports per hour, duplicate
+  messages within 15 s, attachment downloads); every list query scoped server-side.
+- UI: Flux/Tailwind workspace with sidebar, thread, composer, attachments, unread badges, info panel; mobile list ↔
+  thread navigation; light and dark modes. French: 288 new strings in `lang/fr.json`.
+- Configuration: `config/communication.php`; optional env overrides in `.env.example` and `.env.production.example`.
+- Video documentation: new `messages` chapter in the mentor guide (EN/FR narration); not rendered locally.
+- Tests: `tests/Feature/Communication/` — 62 tests (messaging permissions, mentorship reassignment, project and cohort
+  channels, delivery, replies, edits, deletion, reactions, pins, read state, notification recipients and
+  preferences, digest, attachments and downloads, announcements and audiences, moderation, settings, unauthorized
+  access, search visibility, super-administrator privacy); `tests/e2e/messaging.spec.js` (2: live exchange with
+  Markdown, code, XSS attempt, unread badge, read receipt; mobile and dark mode). Updated `NavigationTest`.
+  Results on SQLite: PHPUnit 464 tests, 463 passed — the failure is `EngagementTest::test_github_activity_is_never_an_input`,
+  which also fails on the unchanged base commit (date-dependent, Phase 11; not caused by this phase). Pint clean,
+  `npm run build` passed, Playwright 12/12 passed, `npm audit` 0 vulnerabilities, `composer audit` clean after
+  updating `laravel/fortify` 1.44.0 → 1.45.0 (low-severity login-throttle advisory, within the existing constraint).
+  MySQL/MariaDB: CI matrix only (no local server).
+- Deployment: no new infrastructure. `deploy.sh` runs the migration and `RolesAndPermissionsSeeder` (new
+  permissions); the existing cron scheduler runs the three new commands; the existing queue worker sends
+  notifications. `public/.user.ini` (12 MB uploads) and Nginx (26 MB bodies) already fit the 10 MB default
+  attachment limit; attachments live in `storage/app/private/messages` and are covered by `deploy/backup.sh`.
+
 ## Known Issues
 
 - Production blockers (backups, MySQL CI run, live GitHub verification) and
@@ -812,6 +883,12 @@ Existing validation, review, evaluation and progress rules are unchanged. ADR-03
   editable in the UI). Cohort progress counts the cohort's active mentees at read
   time, so it changes when membership changes. Onboarding steps added later do
   not reopen completed onboardings.
+- Phase 14: delivery is polling-based (a few seconds of delay; one request every 4 s per open conversation tab).
+  Message search uses `LIKE`. No external link previews. Channel unread counts start when a member first opens
+  Messages (no history appears as unread). Mentions still notify in muted conversations. Former direct participants
+  keep read-only history (ADR-040). Attachments are capped at 12 MB by Livewire's temporary upload limit. Presence
+  is approximate (last activity within 90 s). No demo messages are seeded. Edit history is kept for every edit,
+  without a separate purge setting (retention removes it with the message).
 - Bulk actions on tables are not implemented (no bulk workflow exists that
   is safe to batch); sorting is on the main admin/mentor tables only.
 - Search uses `LIKE '%term%'`, which cannot use indexes; fine at current
@@ -849,3 +926,6 @@ Existing validation, review, evaluation and progress rules are unchanged. ADR-03
 6. Browser/responsive pass on Phases 06–09 pages, CSP, French validation messages.
 7. FreeDev AI: as root re-run `deploy/setup-server.sh` (installs `freedev-hub-ai-worker`), deploy, run
    System → Artificial Intelligence → Test AI connection on the server, then enable the module.
+8. Phase 14: push `feature/phase-14-communication`, open a pull request, confirm the CI matrix (SQLite, MySQL,
+   MariaDB, Playwright) and review before merging; render the `messages` video chapter; fix the date-dependent
+   `EngagementTest::test_github_activity_is_never_an_input` (Phase 11).
